@@ -13,18 +13,21 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class NonTransactionalIdempotentConsumerUnitTests {
+
+    // Enough events that a hash-ordered map would visibly reorder them.
+    private static final int BATCH_SIZE = 20;
 
     private static final UUID ID_1 = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static final UUID ID_2 = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
@@ -260,4 +263,64 @@ class NonTransactionalIdempotentConsumerUnitTests {
                 .filter(message -> message.contains(LOSS_MESSAGE))
                 .toList();
     }
+
+    @Test
+    @DisplayName("UT consume(List, EventIdExtractor, Consumer) when batch is new should pass messages in received order")
+    void consumeMessages_whenBatchIsNew_shouldPassMessagesInReceivedOrder() {
+        // given
+        List<OrderedMessage> batch = orderedBatch(BATCH_SIZE);
+        Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
+        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(Set.of());
+
+        // when
+        tested.consume(batch, OrderedMessage::id, operation);
+
+        // then
+        verify(operation).accept(batch);
+    }
+
+    @Test
+    @DisplayName("UT consume(List, EventIdExtractor, Consumer) when some messages are already consumed should keep received order of the rest")
+    void consumeMessages_whenSomeAlreadyConsumed_shouldKeepReceivedOrderOfTheRest() {
+        // given
+        List<OrderedMessage> batch = orderedBatch(BATCH_SIZE);
+        Set<UUID> consumed = Set.of(batch.get(0).id(), batch.get(7).id(), batch.get(BATCH_SIZE - 1).id());
+        Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
+        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(consumed);
+
+        // when
+        tested.consume(batch, OrderedMessage::id, operation);
+
+        // then
+        verify(operation).accept(batch.stream().filter(m -> !consumed.contains(m.id())).toList());
+    }
+
+    @Test
+    @DisplayName("UT consume(List, EventIdExtractor, Consumer) when an event repeats within batch should keep its first copy in place")
+    void consumeMessages_whenEventRepeatsWithinBatch_shouldKeepItsFirstCopyInPlace() {
+        // given
+        List<OrderedMessage> distinct = orderedBatch(BATCH_SIZE);
+        OrderedMessage redelivered = new OrderedMessage(distinct.get(3).id(), "redelivered");
+        List<OrderedMessage> batch = new ArrayList<>(distinct);
+        batch.add(10, redelivered);
+        Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
+        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(Set.of());
+
+        // when
+        tested.consume(batch, OrderedMessage::id, operation);
+
+        // then
+        verify(operation).accept(distinct);
+    }
+
+    private static List<OrderedMessage> orderedBatch(int size) {
+        return IntStream.range(0, size)
+                .mapToObj(i -> new OrderedMessage(
+                        UUID.nameUUIDFromBytes("event-%d".formatted(i).getBytes(StandardCharsets.UTF_8)),
+                        "payload-%d".formatted(i)
+                ))
+                .toList();
+    }
+
+    private record OrderedMessage(UUID id, String payload) { }
 }

@@ -107,8 +107,9 @@ public abstract class AbstractIdempotentConsumer implements IdempotentConsumer {
                 .collect(Collectors.toMap(
                         idExtractor::extract,
                         Function.identity(),
-                        (existing, recipient) -> existing)
-                );
+                        (existing, recipient) -> existing,
+                        LinkedHashMap::new
+                ));
         try {
             consumeAndRunOperation(messages, messageMap, operation);
         } catch(Exception e) {
