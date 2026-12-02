@@ -23,6 +23,7 @@ import static org.mockito.Mockito.*;
 public class OutboxManagerMetricsDecoratorUnitTests {
 
     private static final UUID LOCK_TOKEN = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static final UUID EVENT_ID = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     OutboxManager outboxManager;
     OutboxPropertiesHolder properties;
@@ -218,5 +219,31 @@ public class OutboxManagerMetricsDecoratorUnitTests {
 
         // then
         verify(outboxManager).saveBatchWithCreatedAt(events);
+    }
+
+    @Test
+    @DisplayName("UT save() should hand the event to the delegate")
+    void save_whenCalled_shouldHandEventToDelegate() {
+        // given
+        OutboxEvent event = new OutboxEvent(EVENT_ID, "test-event-type", "payloadType", "{}");
+
+        // when
+        tested.save(event);
+
+        // then
+        verify(outboxManager).save(event);
+    }
+
+    @Test
+    @DisplayName("UT saveBatch() should hand the batch to the delegate")
+    void saveBatch_whenCalled_shouldHandBatchToDelegate() {
+        // given
+        List<OutboxEvent> events = List.of(new OutboxEvent(EVENT_ID, "test-event-type", "payloadType", "{}"));
+
+        // when
+        tested.saveBatch(events);
+
+        // then
+        verify(outboxManager).saveBatch(events);
     }
 }
