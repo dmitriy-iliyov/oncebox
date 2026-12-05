@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 
@@ -22,15 +23,12 @@ public class InboxProperties {
     private CacheProperties cache;
     @NestedConfigurationProperty
     private OnceboxProperties.MetricsProperties metrics;
+    private Boolean failOnEmptyMappings = true;
 
     public void applyDefaults() {
         if (enabled != null && enabled) {
 
             source.applyDefaults();
-
-            if (mappings == null || mappings.isEmpty()) {
-                log.warn("Inbox is configured with empty 'mappings'");
-            }
 
             if (cleanUp == null) {
                 cleanUp = new OnceboxProperties.CleanUpProperties();
@@ -55,6 +53,7 @@ public class InboxProperties {
                 metrics.setEnabled(false);
             }
             metrics.applyDefaults();
+            failOnEmptyMappings = failOnEmptyMappings == null || failOnEmptyMappings;
 
             log.debug("InboxProperties successfully initialized");
         } else {
@@ -73,6 +72,7 @@ public class InboxProperties {
             metrics = new OnceboxProperties.MetricsProperties();
             metrics.setEnabled(false);
             metrics.applyDefaults();
+            failOnEmptyMappings = false;
         }
     }
 
@@ -124,6 +124,14 @@ public class InboxProperties {
         this.metrics = metrics;
     }
 
+    public Boolean failOnEmptyMappings() {
+        return failOnEmptyMappings;
+    }
+
+    public void setFailOnEmptyMappings(Boolean failOnEmptyMappings) {
+        this.failOnEmptyMappings = failOnEmptyMappings;
+    }
+
     @Override
     public String toString() {
         return "InboxProperties{" +
@@ -133,7 +141,12 @@ public class InboxProperties {
                 ", cleanUp=" + cleanUp +
                 ", cache=" + cache +
                 ", metrics=" + metrics +
+                ", failOnEmptyMappings=" + failOnEmptyMappings +
                 '}';
+    }
+
+    public Map<String, Class<?>> getMappingsOrEmpty() {
+        return mappings == null ? Collections.emptyMap() : mappings;
     }
 
     public static final class SourceProperties {

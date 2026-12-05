@@ -38,8 +38,9 @@ public class InboxRabbitAutoConfiguration {
     @Bean(name = "inboxRabbitMessageConverter")
     @ConditionalOnMissingBean(name = "inboxRabbitMessageConverter")
     public MessageConverter inboxRabbitMessageConverter(ObjectMapper objectMapper) {
+        InboxAbsentMappingChecker.check(inboxProperties);
         Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
-        converter.setClassMapper(new RabbitEventClassMapper(inboxProperties.getMappings()));
+        converter.setClassMapper(new RabbitEventClassMapper(inboxProperties.getMappingsOrEmpty()));
         return converter;
     }
 

@@ -273,4 +273,53 @@ class InboxPropertiesUnitTests {
         assertThat(cache.isEnabled()).isTrue();
         assertThat(cache.getCacheName()).isEqualTo("validCache");
     }
+
+    @Test
+    @DisplayName("UT applyDefaults() when enabled and fail-on-empty-mappings is null should turn it on")
+    void applyDefaults_whenEnabledAndFailOnEmptyMappingsIsNull_shouldTurnItOn() {
+        // given
+        InboxProperties tested = new InboxProperties();
+        tested.setEnabled(true);
+        tested.setSource(mock(InboxProperties.SourceProperties.class));
+        tested.setFailOnEmptyMappings(null);
+
+        // when
+        tested.applyDefaults();
+
+        // then
+        assertThat(tested.failOnEmptyMappings()).isTrue();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when enabled and fail-on-empty-mappings is false should keep it off")
+    void applyDefaults_whenEnabledAndFailOnEmptyMappingsIsFalse_shouldKeepItOff() {
+        // given
+        InboxProperties tested = new InboxProperties();
+        tested.setEnabled(true);
+        tested.setSource(mock(InboxProperties.SourceProperties.class));
+        tested.setFailOnEmptyMappings(false);
+
+        // when
+        tested.applyDefaults();
+
+        // then
+        assertThat(tested.failOnEmptyMappings()).isFalse();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when enabled without mappings should not fail, the check belongs to the converter beans")
+    void applyDefaults_whenEnabledWithoutMappings_shouldNotFail() {
+        // given
+        InboxProperties tested = new InboxProperties();
+        tested.setEnabled(true);
+        tested.setSource(mock(InboxProperties.SourceProperties.class));
+        tested.setMappings(null);
+
+        // when
+        tested.applyDefaults();
+
+        // then
+        assertThat(tested.getMappings()).isNull();
+        assertThat(tested.failOnEmptyMappings()).isTrue();
+    }
 }

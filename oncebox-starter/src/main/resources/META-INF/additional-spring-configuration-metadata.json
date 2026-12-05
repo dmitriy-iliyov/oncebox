@@ -359,6 +359,12 @@
       "description": "Classes of the consumed event payloads, keyed by event type."
     },
     {
+      "name": "oncebox.inbox.fail-on-empty-mappings",
+      "type": "java.lang.Boolean",
+      "description": "Whether startup fails when the inbox is enabled without 'inbox.mappings'. The inbox message converter reads a payload into the class mapped to its event type, so without mappings no event can be converted. When false, startup only warns; set it only if your listeners read raw records and convert payloads themselves.",
+      "defaultValue": true
+    },
+    {
       "name": "oncebox.inbox.clean-up.enabled",
       "description": "Whether inbox clean-up deletes its expired rows on a schedule. On by default once the inbox is enabled; when off, the table grows without limit.",
       "defaultValue": true

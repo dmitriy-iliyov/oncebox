@@ -68,4 +68,31 @@ public class RabbitEventClassMapperUnitTests {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No mapping found for event type: unknown-event");
     }
+
+    @Test
+    @DisplayName("UT constructor when mappings are null should throw NullPointerException")
+    void constructor_whenMappingsAreNull_shouldThrowNullPointerException() {
+        // when / then
+        assertThatThrownBy(() -> new RabbitEventClassMapper(null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("mappings cannot be null");
+    }
+
+    @Test
+    @DisplayName("UT toClass() when mappings are empty should fail with no mapping found for the event type")
+    void toClass_whenMappingsAreEmpty_shouldFailWithNoMappingFound() {
+        // given
+        RabbitEventClassMapper tested = new RabbitEventClassMapper(Map.of());
+
+        // when / then
+        assertThatThrownBy(() -> tested.toClass(eventTypeProperties("test-event")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No mapping found for event type: test-event");
+    }
+
+    private static MessageProperties eventTypeProperties(String eventType) {
+        MessageProperties properties = new MessageProperties();
+        properties.setHeader(HEADER_NAME, eventType);
+        return properties;
+    }
 }

@@ -1,6 +1,10 @@
 package io.github.dmitriyiliyov.oncebox.starter.inbox;
 
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,11 +18,14 @@ import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.support.converter.RecordMessageConverter;
+import org.springframework.kafka.support.converter.StringJsonMessageConverter;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -188,6 +195,50 @@ class InboxKafkaAutoConfigurationUnitTests {
         assertThat(output).doesNotContain(AUTO_COMMIT_WARNING);
     }
 
+    @Test
+    @DisplayName("UT inboxKafkaRecordMessageConverter() when mappings are absent and flag is default should fail naming 'inbox.mappings'")
+    void inboxKafkaRecordMessageConverter_whenMappingsAreAbsentAndFlagIsDefault_shouldFailNamingMappings() {
+        // given
+        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of());
+        when(inboxProperties.failOnEmptyMappings()).thenReturn(true);
+
+        // when / then
+        assertThatThrownBy(() -> tested.inboxKafkaRecordMessageConverter(new ObjectMapper()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'inbox.mappings'")
+                .hasMessageContaining("'inbox.fail-on-empty-mappings=false'")
+                .hasMessageContaining("'inboxKafkaRecordMessageConverter'");
+    }
+
+    @Test
+    @DisplayName("UT inboxKafkaRecordMessageConverter() when mappings are absent and 'fail-on-empty-mappings=false' should create converter")
+    void inboxKafkaRecordMessageConverter_whenMappingsAreAbsentAndFailOnEmptyMappingsIsFalse_shouldCreateConverter() {
+        // given
+        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of());
+        when(inboxProperties.failOnEmptyMappings()).thenReturn(false);
+
+        // when
+        RecordMessageConverter result = tested.inboxKafkaRecordMessageConverter(new ObjectMapper());
+
+        // then
+        assertThat(result).isInstanceOf(StringJsonMessageConverter.class);
+    }
+
+    @Test
+    @DisplayName("UT inboxKafkaRecordMessageConverter() when mappings are present should map the event type header to its class")
+    void inboxKafkaRecordMessageConverter_whenMappingsArePresent_shouldMapEventTypeToItsClass() {
+        // given
+        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of("test-event", TestEvent.class));
+
+        // when
+        RecordMessageConverter result = tested.inboxKafkaRecordMessageConverter(new ObjectMapper());
+
+        // then
+        assertThat(result).isInstanceOf(StringJsonMessageConverter.class);
+        JavaType mapped = ((StringJsonMessageConverter) result).getTypeMapper().toJavaType(eventTypeHeaders("test-event"));
+        assertThat(mapped.getRawClass()).isEqualTo(TestEvent.class);
+    }
+
     private void givenConfigured(Consumer<ConcurrentKafkaListenerContainerFactory<Object, Object>> configuration) {
         doAnswer(invocation -> {
             configuration.accept(invocation.getArgument(0));
@@ -197,5 +248,11 @@ class InboxKafkaAutoConfigurationUnitTests {
 
     private ConcurrentKafkaListenerContainerFactory<Object, Object> createFactory() {
         return tested.inboxKafkaListenerContainerFactory(configurer, consumerFactory, recordMessageConverter);
+    }
+
+    private static RecordHeaders eventTypeHeaders(String eventType) {
+        RecordHeaders headers = new RecordHeaders();
+        headers.add(OnceboxHeaders.EVENT_TYPE.getValue(), eventType.getBytes(StandardCharsets.UTF_8));
+        return headers;
     }
 }

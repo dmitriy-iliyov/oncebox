@@ -46,12 +46,14 @@ public class InboxKafkaAutoConfiguration {
     @Bean(name = "inboxKafkaRecordMessageConverter")
     @ConditionalOnMissingBean(name = "inboxKafkaRecordMessageConverter")
     public RecordMessageConverter inboxKafkaRecordMessageConverter(ObjectMapper objectMapper) {
+        InboxAbsentMappingChecker.check(inboxProperties);
+
         StringJsonMessageConverter converter = new StringJsonMessageConverter(objectMapper);
 
         DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
         typeMapper.setTypePrecedence(Jackson2JavaTypeMapper.TypePrecedence.TYPE_ID);
         typeMapper.setClassIdFieldName(OnceboxHeaders.EVENT_TYPE.getValue());
-        typeMapper.setIdClassMapping(inboxProperties.getMappings());
+        typeMapper.setIdClassMapping(inboxProperties.getMappingsOrEmpty());
 
         converter.setTypeMapper(typeMapper);
         return converter;

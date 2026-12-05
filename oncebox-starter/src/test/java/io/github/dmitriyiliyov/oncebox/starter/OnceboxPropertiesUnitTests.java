@@ -711,6 +711,17 @@ class OnceboxPropertiesUnitTests {
                 .get();
     }
 
+    private static OnceboxProperties bindInboxWith(Map<String, String> extra) {
+        Map<String, String> config = new HashMap<>(Map.of(
+                "oncebox.inbox.enabled", "true",
+                "oncebox.inbox.source.type", "kafka"
+        ));
+        config.putAll(extra);
+        return new Binder(new MapConfigurationPropertySource(config))
+                .bind("oncebox", OnceboxProperties.class)
+                .get();
+    }
+
     private static Map<String, Integer> batchSizes(OnceboxProperties properties) {
         OutboxProperties outbox = properties.getOutbox();
         return Map.of(
