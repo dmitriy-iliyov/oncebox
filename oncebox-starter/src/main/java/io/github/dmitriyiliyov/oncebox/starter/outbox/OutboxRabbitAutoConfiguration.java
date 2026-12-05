@@ -4,7 +4,6 @@ import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxSender;
 import io.github.dmitriyiliyov.oncebox.rabbit.RabbitOutboxSender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -13,7 +12,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 @Configuration
@@ -70,10 +68,6 @@ public class OutboxRabbitAutoConfiguration {
         }
         senderProperties.setBeanName(beanName);
         rabbitTemplate = context.getBean(beanName, RabbitTemplate.class);
-        if (!rabbitTemplate.isMandatoryFor(new Message(Boolean.FALSE.toString().getBytes(StandardCharsets.UTF_8)))) {
-            log.error("RabbitTemplate '{}' mandatory flag is false. " +
-                    "ReturnedMessage will not be received. You should set 'mandatory=true' for at-least-once", beanName);
-        }
         return new RabbitOutboxSender(rabbitTemplate, senderProperties.getEmergencyTimeout().toMillis());
     }
 }

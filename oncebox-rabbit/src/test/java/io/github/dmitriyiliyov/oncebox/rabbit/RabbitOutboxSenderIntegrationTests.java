@@ -4,10 +4,7 @@ import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import io.github.dmitriyiliyov.oncebox.core.outbox.EventStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.SenderResult;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Message;
@@ -118,15 +115,67 @@ class RabbitOutboxSenderIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT sendEvents() to non-existent exchange should treat all events as failed")
-    void sendEvents_nonExistentExchange_allFailed() {
-        UUID eventId = UUID.randomUUID();
-        OutboxEvent event = createEvent(eventId, ROUTING_KEY, "{\"field\":\"value\"}");
+    @DisplayName("IT sendEvents() when no queue is bound for the routing key should report the event as failed")
+    void sendEvents_whenNoQueueBoundForRoutingKey_shouldReportFailed() {
+        // given
+        OutboxEvent routed = createEvent(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), ROUTING_KEY, "{}");
+        OutboxEvent unrouted = createEvent(UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), "UNBOUND_EVENT", "{}");
 
+        // when
+        SenderResult result = sender.sendEvents(EXCHANGE, List.of(routed, unrouted));
+
+        // then
+        assertThat(result.processedIds()).containsExactly(routed.getId());
+        assertThat(result.failedIds()).containsExactly(unrouted.getId());
+    }
+
+    @Test
+    @DisplayName("IT sendEvents() when the exchange does not exist should fail the batch without waiting for the timeout")
+    @Timeout(value = 4, unit = TimeUnit.SECONDS)
+    void sendEvents_whenExchangeDoesNotExist_shouldFailWithoutWaitingForTimeout() {
+        // given
+        OutboxEvent event = createEvent(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), ROUTING_KEY, "{}");
+
+        // when
         SenderResult result = sender.sendEvents("non-existent-exchange", List.of(event));
 
-        assertThat(result.failedIds()).containsExactly(eventId);
+        // then
+        assertThat(result.failedIds()).containsExactly(event.getId());
         assertThat(result.processedIds()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("IT sendEvents() when the previous batch killed its channel should send the next batch on a fresh one")
+    void sendEvents_whenPreviousBatchKilledChannel_shouldSendNextBatch() {
+        // given
+        OutboxEvent lost = createEvent(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), ROUTING_KEY, "{}");
+        OutboxEvent next = createEvent(UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), ROUTING_KEY, "{}");
+        sender.sendEvents("non-existent-exchange", List.of(lost));
+
+        // when
+        SenderResult result = sender.sendEvents(EXCHANGE, List.of(next));
+
+        // then
+        assertThat(result.processedIds()).containsExactly(next.getId());
+        assertThat(result.failedIds()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("IT sendEvents() when batches follow one another on the cached channel should confirm each of them")
+    void sendEvents_whenBatchesFollowOnCachedChannel_shouldConfirmEach() {
+        // given
+        List<UUID> processed = new ArrayList<>();
+
+        // when
+        for (int i = 0; i < 20; i++) {
+            OutboxEvent event = createEvent(UUID.randomUUID(), ROUTING_KEY, "{}");
+            SenderResult result = sender.sendEvents(EXCHANGE, List.of(event));
+            assertThat(result.failedIds()).as("batch %d", i).isEmpty();
+            processed.addAll(result.processedIds());
+        }
+
+        // then
+        assertThat(processed).hasSize(20);
     }
 
     @Test

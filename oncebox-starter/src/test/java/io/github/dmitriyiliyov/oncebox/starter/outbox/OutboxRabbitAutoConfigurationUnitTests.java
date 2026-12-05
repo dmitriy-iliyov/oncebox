@@ -15,7 +15,6 @@ import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,12 +42,11 @@ public class OutboxRabbitAutoConfigurationUnitTests {
     }
 
     @Test
-    @DisplayName("UT rabbitOutboxSender creates sender with explicit bean name and mandatory flag true")
+    @DisplayName("UT rabbitOutboxSender creates sender with explicit bean name")
     void rabbitOutboxSender_withExplicitBeanName_createsSuccessfully() {
         when(senderProperties.getBeanName()).thenReturn("explicitRabbitBean");
         when(context.containsBean("explicitRabbitBean")).thenReturn(true);
         when(context.getBean("explicitRabbitBean", RabbitTemplate.class)).thenReturn(rabbitTemplate);
-        when(rabbitTemplate.isMandatoryFor(any())).thenReturn(true);
 
         OutboxSender result = config.rabbitOutboxSender(context);
 
@@ -57,13 +55,12 @@ public class OutboxRabbitAutoConfigurationUnitTests {
     }
 
     @Test
-    @DisplayName("UT rabbitOutboxSender creates sender with implicit type resolution and mandatory flag false")
-    void rabbitOutboxSender_withImplicitTypeResolution_createsSuccessfullyWithWarning() {
+    @DisplayName("UT rabbitOutboxSender creates sender with implicit type resolution")
+    void rabbitOutboxSender_withImplicitTypeResolution_createsSuccessfully() {
         when(senderProperties.getBeanName()).thenReturn("");
         when(context.getBeanNamesForType(RabbitTemplate.class)).thenReturn(new String[]{"resolvedRabbitBean"});
         when(context.containsBean("resolvedRabbitBean")).thenReturn(true);
         when(context.getBean("resolvedRabbitBean", RabbitTemplate.class)).thenReturn(rabbitTemplate);
-        when(rabbitTemplate.isMandatoryFor(any())).thenReturn(false);
 
         OutboxSender result = config.rabbitOutboxSender(context);
 

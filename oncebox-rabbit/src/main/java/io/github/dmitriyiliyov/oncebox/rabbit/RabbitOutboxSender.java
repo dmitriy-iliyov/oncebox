@@ -1,7 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.rabbit;
 
-import com.rabbitmq.client.AMQP;
-import com.rabbitmq.client.ConfirmListener;
+import com.rabbitmq.client.*;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxSender;
@@ -9,18 +8,23 @@ import io.github.dmitriyiliyov.oncebox.core.outbox.SenderResult;
 import io.github.dmitriyiliyov.oncebox.core.utils.ListUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.rabbit.connection.ChannelProxy;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public class RabbitOutboxSender implements OutboxSender {
 
     private static final Logger log = LoggerFactory.getLogger(RabbitOutboxSender.class);
+    private static final int DELIVERY_MODE = MessageProperties.PERSISTENT_BASIC.getDeliveryMode();
+    private static final boolean MANDATORY = true;
 
     private final RabbitTemplate rabbitTemplate;
     private final long emergencyTimeoutMillis;
@@ -40,46 +44,55 @@ public class RabbitOutboxSender implements OutboxSender {
         Map<Long, UUID> deliveryTagToEventId = new ConcurrentHashMap<>();
         CountDownLatch latch = new CountDownLatch(events.size());
         try {
-            rabbitTemplate.execute(channel -> {
+            final AtomicBoolean completed = new AtomicBoolean(false);
+            final AtomicBoolean interrupted = new AtomicBoolean(false);
+            rabbitTemplate.execute(proxy -> {
+                Channel channel = proxy instanceof ChannelProxy p ? p.getTargetChannel() : proxy;
                 channel.confirmSelect();
-                channel.addConfirmListener(new OutboxConfirmListener(processedIds, failedIds, deliveryTagToEventId, latch));
-                for (OutboxEvent event : events) {
-                    try {
-                        AMQP.BasicProperties props = new AMQP.BasicProperties.Builder()
-                                .deliveryMode(2)
-                                .headers(Map.of(
-                                        OnceboxHeaders.EVENT_ID.getValue(), event.getId().toString(),
-                                        OnceboxHeaders.EVENT_TYPE.getValue(), event.getEventType(),
-                                        OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue(), event.getPayloadType()
-                                ))
-                                .build();
-                        long deliveryTag = channel.getNextPublishSeqNo();
-                        deliveryTagToEventId.put(deliveryTag, event.getId());
-                        channel.basicPublish(
-                                exchange,
-                                event.getEventType(),
-                                false,
-                                props,
-                                event.getPayload().getBytes(StandardCharsets.UTF_8)
-                        );
-                    } catch (Exception e) {
-                        failedIds.add(event.getId());
-                        latch.countDown();
-                        log.error("Error when sending event with id={} to exchange={}", event.getId(), exchange, e);
+
+                ConfirmListener confirmListener = new OutboxConfirmListener(processedIds, failedIds, deliveryTagToEventId, latch);
+                channel.addConfirmListener(confirmListener);
+
+                ReturnListener returnListener = new OutboxReturnListener(failedIds);
+                channel.addReturnListener(returnListener);
+
+                ShutdownListener shutdownListener = new OutboxShutdownListener(events, processedIds, failedIds, latch);
+                channel.addShutdownListener(shutdownListener);
+
+                try {
+                    for (OutboxEvent event : events) {
+                        try {
+                            AMQP.BasicProperties props = buildProperties(event);
+                            deliveryTagToEventId.put(channel.getNextPublishSeqNo(), event.getId());
+                            channel.basicPublish(
+                                    exchange,
+                                    event.getEventType(),
+                                    MANDATORY,
+                                    props,
+                                    event.getPayload().getBytes(StandardCharsets.UTF_8)
+                            );
+                        } catch (Exception e) {
+                            failedIds.add(event.getId());
+                            latch.countDown();
+                            log.error("Error when sending event with id={} to exchange={}", event.getId(), exchange, e);
+                        }
                     }
+                    try {
+                        completed.set(latch.await(emergencyTimeoutMillis, TimeUnit.MILLISECONDS));
+                    } catch (InterruptedException e) {
+                        interrupted.set(true);
+                        Thread.currentThread().interrupt();
+                    }
+                } finally {
+                    channel.removeConfirmListener(confirmListener);
+                    channel.removeReturnListener(returnListener);
+                    channel.removeShutdownListener(shutdownListener);
                 }
                 return null;
             });
-            boolean completed = latch.await(emergencyTimeoutMillis, TimeUnit.MILLISECONDS);
-            if (!completed) {
-                int failedBeforeTimeout = failedIds.size();
-                events.stream()
-                        .filter(e -> !processedIds.contains(e.getId()) && !failedIds.contains(e.getId()))
-                        .forEach(e -> failedIds.add(e.getId()));
-                log.error(
-                        "Sending outbox events batch to exchange={} was not confirmed within {}ms, {} of {} events marked as failed",
-                        exchange, emergencyTimeoutMillis, failedIds.size() - failedBeforeTimeout, events.size()
-                );
+
+            if (!completed.get()) {
+                handleNotCompleted(exchange, events, processedIds, failedIds, interrupted.get());
             }
         } catch (Exception e) {
             failedIds.addAll(events.stream().map(OutboxEvent::getId).collect(Collectors.toSet()));
@@ -88,62 +101,130 @@ public class RabbitOutboxSender implements OutboxSender {
                     events.getFirst().getEventType(), exchange, events.size(), e
             );
         }
+        processedIds.removeIf(failedIds::contains);
         return new SenderResult(new HashSet<>(processedIds), new HashSet<>(failedIds));
     }
 
-    private static class OutboxConfirmListener implements ConfirmListener {
+    private static AMQP.BasicProperties buildProperties(OutboxEvent event) {
+        return new AMQP.BasicProperties.Builder()
+                .deliveryMode(DELIVERY_MODE)
+                .headers(Map.of(
+                        OnceboxHeaders.EVENT_ID.getValue(), event.getId().toString(),
+                        OnceboxHeaders.EVENT_TYPE.getValue(), event.getEventType(),
+                        OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue(), event.getPayloadType()
+                ))
+                .build();
+    }
 
-        private final Set<UUID> processedIds;
-        private final Set<UUID> failedIds;
-        private final Map<Long, UUID> deliveryTagToEventId;
-        private final CountDownLatch latch;
-        private final Set<Long> processedTags = ConcurrentHashMap.newKeySet();
+    private void handleNotCompleted(String exchange, List<OutboxEvent> events,
+                                    Set<UUID> processedIds, Set<UUID> failedIds,
+                                    boolean interrupted) {
+        int failedBefore = failedIds.size();
+        events.stream()
+                .filter(e -> !processedIds.contains(e.getId()) && !failedIds.contains(e.getId()))
+                .forEach(e -> failedIds.add(e.getId()));
+        int marked = failedIds.size() - failedBefore;
+        if (interrupted) {
+            log.error(
+                    "Waiting for confirms of outbox events batch to exchange={} was interrupted, {} of {} events marked as failed",
+                    exchange, marked, events.size()
+            );
+        } else {
+            log.error(
+                    "Sending outbox events batch to exchange={} was not confirmed within {}ms, {} of {} events marked as failed",
+                    exchange, emergencyTimeoutMillis, marked, events.size()
+            );
+        }
+    }
 
-        private OutboxConfirmListener(Set<UUID> processedIds, Set<UUID> failedIds, Map<Long, UUID> deliveryTagToEventId, CountDownLatch latch) {
-            this.processedIds = Objects.requireNonNull(processedIds, "processedIds cannot be null");
-            this.failedIds = Objects.requireNonNull(failedIds, "failedIds cannot be null");
-            this.deliveryTagToEventId = Objects.requireNonNull(deliveryTagToEventId, "deliveryTagToEventId cannot be null");
-            this.latch = Objects.requireNonNull(latch, "latch cannot be null");
+    private record OutboxConfirmListener(
+            Set<UUID> processedIds,
+            Set<UUID> failedIds,
+            Map<Long, UUID> deliveryTagToEventId,
+            CountDownLatch latch
+    ) implements ConfirmListener {
+
+        private OutboxConfirmListener {
+            Objects.requireNonNull(processedIds, "processedIds cannot be null");
+            Objects.requireNonNull(failedIds, "failedIds cannot be null");
+            Objects.requireNonNull(deliveryTagToEventId, "deliveryTagToEventId cannot be null");
+            Objects.requireNonNull(latch, "latch cannot be null");
         }
 
         @Override
-        public void handleAck(long l, boolean b) {
-            handle(l, b, true);
+        public void handleAck(long deliveryTag, boolean multiple) {
+            handle(deliveryTag, multiple, true);
         }
 
         @Override
-        public void handleNack(long l, boolean b) {
-            handle(l, b, false);
+        public void handleNack(long deliveryTag, boolean multiple) {
+            handle(deliveryTag, multiple, false);
         }
 
-        private void handle(long tag, boolean multiple, boolean ack) {
+        private void handle(long deliveryTag, boolean multiple, boolean ack) {
             if (multiple) {
-                deliveryTagToEventId.entrySet().stream()
-                        .filter(e -> e.getKey() <= tag)
-                        .filter(e -> !processedTags.contains(e.getKey()))
-                        .forEach(e -> {
-                            if (ack) {
-                                processedIds.add(e.getValue());
-                            } else {
-                                failedIds.add(e.getValue());
-                            }
-                            processedTags.add(e.getKey());
-                            latch.countDown();
-                        });
+                deliveryTagToEventId.keySet().stream()
+                        .filter(tag -> tag <= deliveryTag)
+                        .forEach(tag -> confirm(tag, ack));
             } else {
-                if (!processedTags.contains(tag)) {
-                    UUID id = deliveryTagToEventId.get(tag);
-                    if (id != null) {
-                        if (ack) {
-                            processedIds.add(id);
-                        } else {
-                            failedIds.add(id);
-                        }
-                        processedTags.add(tag);
-                        latch.countDown();
-                    }
-                }
+                confirm(deliveryTag, ack);
             }
+        }
+
+        /**
+         * Removing the tag is what makes a repeated or overlapping confirm count its event once.
+         */
+        private void confirm(long deliveryTag, boolean ack) {
+            UUID id = deliveryTagToEventId.remove(deliveryTag);
+            if (id == null) {
+                return;
+            }
+            if (ack) {
+                processedIds.add(id);
+            } else {
+                failedIds.add(id);
+            }
+            latch.countDown();
+        }
+    }
+
+    private record OutboxReturnListener(
+            Set<UUID> failedIds
+    ) implements ReturnListener {
+
+        private OutboxReturnListener {
+            Objects.requireNonNull(failedIds, "failedIds cannot be null");
+        }
+
+        @Override
+        public void handleReturn(int replyCode, String replyText, String exchange, String routingKey,
+                                 AMQP.BasicProperties properties, byte[] body) throws IOException {
+            Object idObj = properties.getHeaders().get(OnceboxHeaders.EVENT_ID.getValue());
+            failedIds.add(UUID.fromString(String.valueOf(idObj)));
+        }
+    }
+
+    private record OutboxShutdownListener(
+            List<OutboxEvent> events,
+            Set<UUID> processedIds,
+            Set<UUID> failedIds,
+            CountDownLatch latch
+    ) implements ShutdownListener {
+
+        private OutboxShutdownListener {
+            Objects.requireNonNull(events, "events cannot be null");
+            Objects.requireNonNull(processedIds, "processedIds cannot be null");
+            Objects.requireNonNull(failedIds, "failedIds cannot be null");
+            Objects.requireNonNull(latch, "latch cannot be null");
+        }
+
+        @Override
+        public void shutdownCompleted(ShutdownSignalException e) {
+            events.stream()
+                    .map(OutboxEvent::getId)
+                    .filter(id -> !processedIds.contains(id))
+                    .forEach(failedIds::add);
+            while (latch.getCount() > 0) latch.countDown();
         }
     }
 }
