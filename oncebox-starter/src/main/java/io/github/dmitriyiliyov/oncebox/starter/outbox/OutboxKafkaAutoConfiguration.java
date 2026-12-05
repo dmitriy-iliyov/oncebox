@@ -59,7 +59,7 @@ public class OutboxKafkaAutoConfiguration {
             }
             if (beanNames.length > 1) {
                 throw new IllegalStateException(
-                        "Cannot create OutboxSender: found more then one KafkaTemplate bean: " +
+                        "Cannot create OutboxSender: found more than one KafkaTemplate bean: " +
                                 Arrays.toString(beanNames) +
                                 ". Please define a KafkaTemplate<String, String> bean with this name, " +
                                 "or configure 'sender.bean-name'"
@@ -89,7 +89,7 @@ public class OutboxKafkaAutoConfiguration {
         return (beanName, kafkaTemplate) -> {
             if (kafkaTemplate.isTransactional()) {
                 throw new IllegalStateException("""
-                        KafkaTemplate '%s' is transactional ('transaction-id-prefix' is set): outbox sends outside \
+                        KafkaTemplate bean '%s' is transactional ('spring.kafka.producer.transaction-id-prefix' is set): outbox sends outside \
                         a Kafka transaction, so every send would fail and every event would end up in the DLQ. \
                         Point 'sender.bean-name' to a separate non-transactional KafkaTemplate for the outbox.\
                         """.formatted(beanName)
@@ -120,7 +120,7 @@ public class OutboxKafkaAutoConfiguration {
                         }
                     } catch (ClassNotFoundException e) {
                         throw new IllegalStateException("""
-                            KafkaTemplate '%s' uses value serializer '%s', which cannot be loaded. \
+                            KafkaTemplate bean '%s' uses value serializer '%s', which cannot be loaded. \
                             Check 'spring.kafka.producer.value-serializer' or point 'sender.bean-name' to a separate \
                             KafkaTemplate<String, String> for the outbox.""".formatted(beanName, serializerClassObj), e
                         );
@@ -132,7 +132,7 @@ public class OutboxKafkaAutoConfiguration {
 
     private static String notStringSerializerMessage(String beanName, Object serializer) {
         return """
-                KafkaTemplate '%s' uses value serializer '%s': outbox payloads are already JSON strings and must \
+                KafkaTemplate bean '%s' uses value serializer '%s': outbox payloads are already JSON strings and must \
                 be sent as is, any other serializer encodes them again and consumers cannot read them. \
                 Set 'spring.kafka.producer.value-serializer=org.apache.kafka.common.serialization.StringSerializer', \
                 or point 'sender.bean-name' to a separate KafkaTemplate<String, String> for the outbox.\
@@ -148,16 +148,16 @@ public class OutboxKafkaAutoConfiguration {
             String acks = String.valueOf(configs.get(ProducerConfig.ACKS_CONFIG));
             switch (acks) {
                 case "0" -> {
-                    if (!outboxProperties.getSender().isFailOnUnsafeAcks()) {
+                    if (!outboxProperties.getSender().failOnUnsafeAcks()) {
                         log.warn("""
-                                KafkaTemplate '{}' is configured with 'acks=0' and 'sender.fail-on-unsafe-acks=false': \
+                                KafkaTemplate bean '{}' is configured with 'acks=0' and 'sender.fail-on-unsafe-acks=false': \
                                 losing events is accepted, an event is marked PROCESSED even if the broker never \
                                 stored it""", beanName
                         );
                         return;
                     }
                     throw new IllegalStateException("""
-                            KafkaTemplate '%s' is configured with 'acks=0': the producer does not wait for \
+                            KafkaTemplate bean '%s' is configured with 'acks=0': the producer does not wait for \
                             the broker, so an event is marked PROCESSED even if the broker never stored it. \
                             Set 'spring.kafka.producer.acks=all', or point 'sender.bean-name' to a separate \
                             KafkaTemplate with 'acks=all' for the outbox, or set 'sender.fail-on-unsafe-acks=false' \
@@ -165,7 +165,7 @@ public class OutboxKafkaAutoConfiguration {
                     );
                 }
                 case "1" -> log.warn("""
-                                KafkaTemplate '{}' is configured with 'acks=1'. \
+                                KafkaTemplate bean '{}' is configured with 'acks=1'. \
                                 Outbox cannot guarantee at-least-once delivery""", beanName
                 );
                 default -> { }
@@ -183,7 +183,7 @@ public class OutboxKafkaAutoConfiguration {
             // not set means enabled, the default of the client since kafka-clients 3.0
             if (idempotence != null && !Boolean.parseBoolean(String.valueOf(idempotence))) {
                 log.warn("""
-                        KafkaTemplate '{}' is configured with 'enable.idempotence=false': a send the producer \
+                        KafkaTemplate bean '{}' is configured with 'enable.idempotence=false': a send the producer \
                         retries may write the event twice. Remove the setting or set it to true""", beanName
                 );
             }

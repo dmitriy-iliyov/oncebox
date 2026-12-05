@@ -42,6 +42,12 @@
       "defaultValue": "120s"
     },
     {
+      "name": "oncebox.outbox.sender.fail-on-unsafe-acks",
+      "type": "java.lang.Boolean",
+      "description": "Whether startup fails when the Kafka template of the outbox has 'acks=0'. With 'acks=0' the producer does not wait for the broker, so an event is marked PROCESSED even if the broker never stored it. When false, startup only warns, on every start, and such losses are accepted. Does not affect 'acks=1', which always only warns. Kafka only.",
+      "defaultValue": true
+    },
+    {
       "name": "oncebox.outbox.events",
       "description": "Outbox event types keyed by event type, each with a required 'topic' and optional 'batch-size', 'max-retries', 'polling' and 'backoff' that override 'defaults'."
     },

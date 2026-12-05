@@ -25,10 +25,10 @@ public class DefaultInboxCache implements InboxCache {
             throw new IllegalArgumentException("cacheName cannot be empty or blank");
         }
 
-        Cache uncheckedCache = Objects.requireNonNull(
-                cacheManager.getCache(cacheName),
-                "cache with cacheName '%s' cannot be null".formatted(cacheName)
-        );
+        Cache uncheckedCache = cacheManager.getCache(cacheName);
+        if (uncheckedCache == null) {
+            throw new IllegalArgumentException("Cannot find cache named '%s' in the CacheManager".formatted(cacheName));
+        }
         this.cache = uncheckedCache instanceof TransactionAwareCacheDecorator
                 ? uncheckedCache
                 : new TransactionAwareCacheDecorator(uncheckedCache);

@@ -51,7 +51,7 @@ public class OutboxRabbitAutoConfiguration {
             }
             if (beanNames.length > 1) {
                 throw new IllegalStateException(
-                        "Cannot create OutboxSender: found more then one RabbitTemplate bean: " +
+                        "Cannot create OutboxSender: found more than one RabbitTemplate bean: " +
                                 Arrays.toString(beanNames) +
                                 ". Please define a RabbitTemplate bean with this name, " +
                                 "or configure 'sender.bean-name'"

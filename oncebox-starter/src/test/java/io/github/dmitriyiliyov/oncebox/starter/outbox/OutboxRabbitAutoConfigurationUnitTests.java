@@ -87,7 +87,7 @@ public class OutboxRabbitAutoConfigurationUnitTests {
 
         assertThatThrownBy(() -> config.rabbitOutboxSender(context))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot create OutboxSender: found more then one RabbitTemplate bean");
+                .hasMessageContaining("Cannot create OutboxSender: found more than one RabbitTemplate bean");
     }
 
     @Test

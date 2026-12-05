@@ -59,11 +59,11 @@ class DefaultInboxCacheUnitTests {
     }
 
     @Test
-    @DisplayName("UT constructor when cache is null should throw NullPointerException")
-    void constructor_whenCacheIsNull_shouldThrowNullPointerException() {
+    @DisplayName("UT constructor when the CacheManager has no cache with that name should throw IllegalArgumentException naming it")
+    void constructor_whenCacheManagerHasNoSuchCache_shouldThrowIllegalArgumentExceptionNamingIt() {
         Assertions.assertThatThrownBy(() -> new DefaultInboxCache(cacheManager, "cache", cacheListener))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessageContaining("cache with cacheName 'cache' cannot be null");
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Cannot find cache named 'cache' in the CacheManager");
     }
 
     @Test

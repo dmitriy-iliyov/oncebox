@@ -683,7 +683,7 @@ class OnceboxPropertiesUnitTests {
         properties.applyDefaults();
 
         // then
-        assertThat(properties.getOutbox().getSender().isFailOnUnsafeAcks()).isFalse();
+        assertThat(properties.getOutbox().getSender().failOnUnsafeAcks()).isFalse();
     }
 
     @Test
@@ -696,7 +696,33 @@ class OnceboxPropertiesUnitTests {
         properties.applyDefaults();
 
         // then
-        assertThat(properties.getOutbox().getSender().isFailOnUnsafeAcks()).isTrue();
+        assertThat(properties.getOutbox().getSender().failOnUnsafeAcks()).isTrue();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when 'fail-on-empty-mappings' is false should bind it from its key")
+    void applyDefaults_whenFailOnEmptyMappingsIsFalse_shouldBindItFromItsKey() {
+        // given
+        OnceboxProperties properties = bindInboxWith(Map.of("oncebox.inbox.fail-on-empty-mappings", "false"));
+
+        // when
+        properties.applyDefaults();
+
+        // then
+        assertThat(properties.getInbox().failOnEmptyMappings()).isFalse();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when 'fail-on-empty-mappings' is absent should turn it on")
+    void applyDefaults_whenFailOnEmptyMappingsIsAbsent_shouldTurnItOn() {
+        // given
+        OnceboxProperties properties = bindInboxWith(Map.of());
+
+        // when
+        properties.applyDefaults();
+
+        // then
+        assertThat(properties.getInbox().failOnEmptyMappings()).isTrue();
     }
 
     private static OnceboxProperties bindOutboxWith(Map<String, String> extra) {

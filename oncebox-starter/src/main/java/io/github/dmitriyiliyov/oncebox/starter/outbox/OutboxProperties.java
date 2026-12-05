@@ -269,7 +269,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
             this.emergencyTimeout = emergencyTimeout;
         }
 
-        public Boolean isFailOnUnsafeAcks() {
+        public Boolean failOnUnsafeAcks() {
             return failOnUnsafeAcks;
         }
 

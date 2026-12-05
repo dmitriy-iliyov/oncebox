@@ -133,7 +133,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
         // when / then
         assertThatThrownBy(() -> tested.kafkaOutboxSender(context, List.of()))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot create OutboxSender: found more then one KafkaTemplate bean")
+                .hasMessageContaining("Cannot create OutboxSender: found more than one KafkaTemplate bean")
                 .hasMessageContaining("'sender.bean-name'");
     }
 
@@ -177,7 +177,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
 
         // when / then
         assertThatCode(() -> checker.check(BEAN_NAME, kafkaTemplate)).doesNotThrowAnyException();
-        assertThat(output).contains("KafkaTemplate '" + BEAN_NAME + "' is configured with 'acks=0' and "
+        assertThat(output).contains("KafkaTemplate bean '" + BEAN_NAME + "' is configured with 'acks=0' and "
                 + "'sender.fail-on-unsafe-acks=false'");
     }
 
@@ -190,8 +190,8 @@ class OutboxKafkaAutoConfigurationUnitTests {
 
         // when / then
         assertThatCode(() -> checker.check(BEAN_NAME, kafkaTemplate)).doesNotThrowAnyException();
-        assertThat(output).contains("KafkaTemplate '" + BEAN_NAME + "' is configured with 'acks=1'");
-        verify(senderProperties, never()).isFailOnUnsafeAcks();
+        assertThat(output).contains("KafkaTemplate bean '" + BEAN_NAME + "' is configured with 'acks=1'");
+        verify(senderProperties, never()).failOnUnsafeAcks();
     }
 
     @ParameterizedTest
@@ -205,7 +205,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
         // when / then
         assertThatCode(() -> checker.check(BEAN_NAME, kafkaTemplate)).doesNotThrowAnyException();
         assertThat(output).doesNotContain("'acks=");
-        verify(senderProperties, never()).isFailOnUnsafeAcks();
+        verify(senderProperties, never()).failOnUnsafeAcks();
     }
 
     @Test
@@ -218,7 +218,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
         // when / then
         assertThatCode(() -> checker.check(BEAN_NAME, kafkaTemplate)).doesNotThrowAnyException();
         assertThat(output).doesNotContain("'acks=");
-        verify(senderProperties, never()).isFailOnUnsafeAcks();
+        verify(senderProperties, never()).failOnUnsafeAcks();
     }
 
     @ParameterizedTest
@@ -234,7 +234,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
         checker.check(BEAN_NAME, kafkaTemplate);
 
         // then
-        assertThat(output).contains("KafkaTemplate '" + BEAN_NAME + "' is configured with 'enable.idempotence=false'");
+        assertThat(output).contains("KafkaTemplate bean '" + BEAN_NAME + "' is configured with 'enable.idempotence=false'");
     }
 
     @Test
@@ -248,7 +248,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
         checker.check(BEAN_NAME, kafkaTemplate);
 
         // then
-        assertThat(output).contains("KafkaTemplate '" + BEAN_NAME + "' is configured with 'enable.idempotence=false'");
+        assertThat(output).contains("KafkaTemplate bean '" + BEAN_NAME + "' is configured with 'enable.idempotence=false'");
     }
 
     @Test
@@ -440,7 +440,7 @@ class OutboxKafkaAutoConfigurationUnitTests {
     }
 
     private void givenFailOnUnsafeAcks(boolean failOnUnsafeAcks) {
-        when(senderProperties.isFailOnUnsafeAcks()).thenReturn(failOnUnsafeAcks);
+        when(senderProperties.failOnUnsafeAcks()).thenReturn(failOnUnsafeAcks);
     }
 
     @SuppressWarnings("unchecked")

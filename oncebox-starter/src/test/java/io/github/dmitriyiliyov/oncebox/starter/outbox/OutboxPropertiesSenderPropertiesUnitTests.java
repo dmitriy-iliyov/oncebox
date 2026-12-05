@@ -75,7 +75,7 @@ public class OutboxPropertiesSenderPropertiesUnitTests {
         tested.applyDefaults();
 
         // then
-        assertThat(tested.isFailOnUnsafeAcks()).isTrue();
+        assertThat(tested.failOnUnsafeAcks()).isTrue();
     }
 
     @Test
@@ -90,6 +90,6 @@ public class OutboxPropertiesSenderPropertiesUnitTests {
         tested.applyDefaults();
 
         // then
-        assertThat(tested.isFailOnUnsafeAcks()).isFalse();
+        assertThat(tested.failOnUnsafeAcks()).isFalse();
     }
 }
