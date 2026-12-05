@@ -9,11 +9,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 
-public final class OnceboxOracleBatchSizeCheck {
+public final class OnceboxOracleBatchSizeChecker {
 
     private static final int MAX_IN_LIST_SIZE = 1000;
 
-    private OnceboxOracleBatchSizeCheck() { }
+    private OnceboxOracleBatchSizeChecker() { }
 
     public static void check(JdbcTemplate jdbcTemplate, OnceboxProperties properties) {
         if (hasNotLimit(jdbcTemplate)) {

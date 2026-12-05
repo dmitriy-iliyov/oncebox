@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -61,5 +62,34 @@ public class OutboxPropertiesSenderPropertiesUnitTests {
         assertEquals(type, sender.getType());
         assertEquals(beanName, sender.getBeanName());
         assertEquals(emergencyTimeout, sender.getEmergencyTimeout());
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when fail-on-unsafe-acks is not set should turn it on")
+    void applyDefaults_whenFailOnUnsafeAcksIsNotSet_shouldTurnItOn() {
+        // given
+        OutboxProperties.SenderProperties tested = new OutboxProperties.SenderProperties();
+        tested.setType(TransportType.KAFKA);
+
+        // when
+        tested.applyDefaults();
+
+        // then
+        assertThat(tested.isFailOnUnsafeAcks()).isTrue();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when fail-on-unsafe-acks is set to false should keep it off")
+    void applyDefaults_whenFailOnUnsafeAcksIsFalse_shouldKeepItOff() {
+        // given
+        OutboxProperties.SenderProperties tested = new OutboxProperties.SenderProperties();
+        tested.setType(TransportType.KAFKA);
+        tested.setFailOnUnsafeAcks(false);
+
+        // when
+        tested.applyDefaults();
+
+        // then
+        assertThat(tested.isFailOnUnsafeAcks()).isFalse();
     }
 }

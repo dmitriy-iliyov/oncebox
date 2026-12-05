@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 // Properties are bound from the keys a user writes, then defaulted as the context does it, so a value the check sees
 // is the one the jobs get. The database answers the probe for the IN list limit through a stubbed JdbcTemplate.
 @ExtendWith(MockitoExtension.class)
-class OnceboxOracleBatchSizeCheckUnitTests {
+class OnceboxOracleBatchSizeCheckerUnitTests {
 
     private static final String OUTBOX = "oncebox.outbox.";
     private static final String DLQ = OUTBOX + "dlq.";
@@ -55,7 +55,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatThrownBy(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties))
+        assertThatThrownBy(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("'%s' must not be greater than 1000 on Oracle".formatted(key));
     }
@@ -79,7 +79,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -90,7 +90,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(outboxWithDlqAndInbox());
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -103,7 +103,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatThrownBy(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties))
+        assertThatThrownBy(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("'%s' must not be greater than 1000 on Oracle"
                         .formatted(OUTBOX + "events.order-created.batch-size"));
@@ -120,7 +120,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -134,7 +134,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatThrownBy(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties))
+        assertThatThrownBy(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("'%s' must not be greater than 1000 on Oracle"
                         .formatted(DLQ + "transfer-to.batch-size"));
@@ -152,7 +152,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -167,7 +167,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -180,7 +180,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -193,7 +193,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(config);
 
         // when / then
-        assertThatCode(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
     }
 
     @Test
@@ -204,7 +204,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(outboxWithDlqAndInbox());
 
         // when
-        OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties);
+        OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties);
 
         // then
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
@@ -225,7 +225,7 @@ class OnceboxOracleBatchSizeCheckUnitTests {
         OnceboxProperties properties = properties(outboxWithDlqAndInbox());
 
         // when / then
-        assertThatThrownBy(() -> OnceboxOracleBatchSizeCheck.check(jdbcTemplate, properties)).isSameAs(error);
+        assertThatThrownBy(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).isSameAs(error);
     }
 
     private void givenInListLimitedTo1000() {

@@ -235,12 +235,14 @@ public class OutboxProperties implements OutboxPropertiesHolder {
         private TransportType type;
         private String beanName;
         private Duration emergencyTimeout;
+        private Boolean failOnUnsafeAcks;
 
         public void applyDefaults() {
             if (type == null) {
                 throw new IllegalArgumentException("'sender.type' cannot be null");
             }
             emergencyTimeout = emergencyTimeout == null ? DEFAULT_EMERGENCY_TIMEOUT : emergencyTimeout;
+            failOnUnsafeAcks = failOnUnsafeAcks == null || failOnUnsafeAcks;
         }
 
         public TransportType getType() {
@@ -267,12 +269,21 @@ public class OutboxProperties implements OutboxPropertiesHolder {
             this.emergencyTimeout = emergencyTimeout;
         }
 
+        public Boolean isFailOnUnsafeAcks() {
+            return failOnUnsafeAcks;
+        }
+
+        public void setFailOnUnsafeAcks(Boolean failOnUnsafeAcks) {
+            this.failOnUnsafeAcks = failOnUnsafeAcks;
+        }
+
         @Override
         public String toString() {
             return "SenderProperties{" +
                     "type=" + type +
                     ", beanName='" + beanName + '\'' +
                     ", emergencyTimeout=" + emergencyTimeout +
+                    ", failOnUnsafeAcks=" + failOnUnsafeAcks +
                     '}';
         }
     }

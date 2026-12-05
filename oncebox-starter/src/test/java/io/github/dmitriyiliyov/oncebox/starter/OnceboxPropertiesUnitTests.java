@@ -673,6 +673,44 @@ class OnceboxPropertiesUnitTests {
         assertThat(batchSizes(properties).get(key)).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("UT applyDefaults() when 'sender.fail-on-unsafe-acks' is false should bind it from its key")
+    void applyDefaults_whenFailOnUnsafeAcksIsFalse_shouldBindItFromItsKey() {
+        // given
+        OnceboxProperties properties = bindOutboxWith(Map.of("oncebox.outbox.sender.fail-on-unsafe-acks", "false"));
+
+        // when
+        properties.applyDefaults();
+
+        // then
+        assertThat(properties.getOutbox().getSender().isFailOnUnsafeAcks()).isFalse();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when 'sender.fail-on-unsafe-acks' is absent should turn it on")
+    void applyDefaults_whenFailOnUnsafeAcksIsAbsent_shouldTurnItOn() {
+        // given
+        OnceboxProperties properties = bindOutboxWith(Map.of());
+
+        // when
+        properties.applyDefaults();
+
+        // then
+        assertThat(properties.getOutbox().getSender().isFailOnUnsafeAcks()).isTrue();
+    }
+
+    private static OnceboxProperties bindOutboxWith(Map<String, String> extra) {
+        Map<String, String> config = new HashMap<>(Map.of(
+                "oncebox.outbox.enabled", "true",
+                "oncebox.outbox.sender.type", "kafka",
+                "oncebox.outbox.events.order-created.topic", "orders"
+        ));
+        config.putAll(extra);
+        return new Binder(new MapConfigurationPropertySource(config))
+                .bind("oncebox", OnceboxProperties.class)
+                .get();
+    }
+
     private static Map<String, Integer> batchSizes(OnceboxProperties properties) {
         OutboxProperties outbox = properties.getOutbox();
         return Map.of(
