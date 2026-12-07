@@ -24,8 +24,23 @@ import java.lang.annotation.*;
 @Documented
 public @interface OutboxPublish {
 
+    /**
+     * The type the event is published under; it has to be configured in the outbox.
+     */
     String eventType();
 
+    /**
+     * A SpEL expression for the payload, evaluated after the method returns.
+     * <p>
+     * The expression sees the return value as {@code #result} and each argument by its index as {@code #p0} or
+     * {@code #a0}. An argument is also visible by its parameter name ({@code #order}) only when the class is
+     * compiled with {@code -parameters}, which {@code spring-boot-starter-parent} and the Spring Boot Gradle
+     * plugin switch on; without it a name resolves to {@code null}. The names are read from the method of the
+     * target's class, not of an interface it implements.
+     * <p>
+     * A payload that evaluates to a {@link java.util.List} is published as one event per element; a payload that
+     * evaluates to {@code null} fails the call with a {@link NullPointerException} after the method has returned.
+     */
     @Language("SpEL")
     String payload() default "#result";
 }
