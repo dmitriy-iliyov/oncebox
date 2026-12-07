@@ -74,8 +74,9 @@ public class InboxKafkaAutoConfiguration {
         }
         if (isAutoCommitEnabled(factory, kafkaConsumerFactory)) {
             log.warn("""
-                    Inbox Kafka consumer has 'enable.auto.commit=true', offsets may be committed before an event \
-                    is processed and the event lost. Set 'spring.kafka.consumer.enable-auto-commit=false'.""");
+                    Inbox Kafka consumer has 'enable.auto.commit=true', offsets are committed on a timer rather \
+                    than after a batch is processed, so more events are redelivered after a crash and the \
+                    container's ack mode is ignored. Set 'spring.kafka.consumer.enable-auto-commit=false'.""");
         }
         return factory;
     }

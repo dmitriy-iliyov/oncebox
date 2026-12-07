@@ -54,6 +54,13 @@ public class KafkaIntegrationTestsConfig {
     }
 
     @Bean
+    public KafkaAdmin.NewTopics testAutoCommitTopics() {
+        return new KafkaAdmin.NewTopics(
+                TopicBuilder.name(KafkaAutoCommitBusinessService.TOPIC).partitions(1).replicas(1).build()
+        );
+    }
+
+    @Bean
     public KafkaTemplate<String, String> testKafkaTemplate() {
         Map<String, Object> props = Map.of(
                 ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP,
@@ -103,6 +110,33 @@ public class KafkaIntegrationTestsConfig {
 
         factory.setBatchMessageConverter(new BatchMessagingMessageConverter(inboxKafkaRecordMessageConverter));
         factory.setBatchListener(true);
+        return factory;
+    }
+
+    /**
+     * Built on a consumer factory of its own rather than a bean: a second ConsumerFactory bean would leave the
+     * starter's inbox container factory with two candidates.
+     */
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<Object, Object> testAutoCommitKafkaListenerContainerFactory(
+            ConcurrentKafkaListenerContainerFactoryConfigurer configurer,
+            @Qualifier("inboxKafkaRecordMessageConverter") RecordMessageConverter inboxKafkaRecordMessageConverter
+    ) {
+        Map<String, Object> props = Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, BOOTSTRAP,
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.GROUP_ID_CONFIG, KafkaAutoCommitBusinessService.CONSUMER_GROUP,
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "true",
+                ConsumerConfig.AUTO_COMMIT_INTERVAL_MS_CONFIG, "100"
+        );
+        ConcurrentKafkaListenerContainerFactory<Object, Object> factory = new ConcurrentKafkaListenerContainerFactory<>();
+
+        configurer.configure(factory, new DefaultKafkaConsumerFactory<>(props));
+
+        factory.setRecordMessageConverter(inboxKafkaRecordMessageConverter);
+        factory.setBatchListener(false);
         return factory;
     }
 
@@ -169,5 +203,13 @@ public class KafkaIntegrationTestsConfig {
             JpaConsumerBusinessRepositoryProxy repository
     ) {
         return new KafkaAtMostOnceBusinessService(idempotentConsumer, repository, ConsumerVariant.JPA);
+    }
+
+    @Bean
+    public KafkaAutoCommitBusinessService kafkaAutoCommitBusinessService(
+            @Qualifier("inboxTransactionalIdempotentConsumer") IdempotentConsumer idempotentConsumer,
+            JdbcConsumerBusinessRepository repository
+    ) {
+        return new KafkaAutoCommitBusinessService(idempotentConsumer, repository);
     }
 }
