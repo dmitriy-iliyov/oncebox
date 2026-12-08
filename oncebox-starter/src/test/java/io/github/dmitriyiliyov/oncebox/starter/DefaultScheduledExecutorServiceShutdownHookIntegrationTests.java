@@ -3,11 +3,14 @@ package io.github.dmitriyiliyov.oncebox.starter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DefaultScheduledExecutorServiceShutdownHookIntegrationTests {
@@ -73,5 +76,34 @@ class DefaultScheduledExecutorServiceShutdownHookIntegrationTests {
 
         // then
         assertTrue(executorService.isShutdown());
+    }
+
+    // Waits out TIMEOUT (60 s) before the hook forces shutdown, as the blocking-task case above does
+    @Test
+    @DisplayName("IT shutdown() when interrupted worker finishes its write should return only after the write is done")
+    void shutdown_whenInterruptedWorkerFinishesItsWrite_shouldReturnOnlyAfterWriteIsDone() throws InterruptedException {
+        // given
+        ScheduledExecutorService executorService = Executors.newSingleThreadScheduledExecutor();
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean written = new AtomicBoolean(false);
+        executorService.submit(() -> {
+            started.countDown();
+            try {
+                new CountDownLatch(1).await();
+            } catch (InterruptedException e) {
+                // stands in for finalizeBatch: a short write after the wait for confirms was interrupted
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(300));
+                written.set(true);
+            }
+        });
+        assertThat(started.await(5, TimeUnit.SECONDS)).as("worker started").isTrue();
+        DefaultScheduledExecutorServiceShutdownHook tested = new DefaultScheduledExecutorServiceShutdownHook(executorService);
+
+        // when
+        tested.shutdown();
+
+        // then
+        assertThat(written.get()).as("write of the interrupted worker done when shutdown() returns").isTrue();
+        assertThat(executorService.isTerminated()).as("executor terminated").isTrue();
     }
 }

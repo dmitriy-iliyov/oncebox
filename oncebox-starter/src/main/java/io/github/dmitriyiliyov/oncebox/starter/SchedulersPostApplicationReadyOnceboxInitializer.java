@@ -20,6 +20,6 @@ public class SchedulersPostApplicationReadyOnceboxInitializer implements PostApp
     @Override
     public void init() {
         schedulers.values().forEach(OnceboxScheduler::schedule);
-        log.debug("Oncebox successfully initialized with schedulers {}", schedulers.keySet());
+        log.debug("oncebox successfully initialized with schedulers {}", schedulers.keySet());
     }
 }

@@ -19,6 +19,7 @@ import org.springframework.boot.autoconfigure.task.TaskSchedulingAutoConfigurati
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.CustomizableThreadFactory;
@@ -171,6 +172,7 @@ public class OnceboxAutoConfiguration {
     }
 
     @Bean(destroyMethod = "shutdown")
+    @DependsOn("onceboxJdbcTemplate")
     public ScheduledExecutorServiceShutdownHook onceboxScheduledExecutorServiceShutdownHook(
             @Qualifier("onceboxScheduledExecutorService") ScheduledExecutorService service
     ) {

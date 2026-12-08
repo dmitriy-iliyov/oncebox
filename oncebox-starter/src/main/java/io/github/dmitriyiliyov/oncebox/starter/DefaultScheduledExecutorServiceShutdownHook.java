@@ -6,8 +6,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
 
-import static io.github.dmitriyiliyov.oncebox.starter.OnceboxScheduledExecutorServiceConstants.TIMEOUT;
-import static io.github.dmitriyiliyov.oncebox.starter.OnceboxScheduledExecutorServiceConstants.TIME_UNIT;
+import static io.github.dmitriyiliyov.oncebox.starter.OnceboxScheduledExecutorServiceConstants.*;
 
 public class DefaultScheduledExecutorServiceShutdownHook implements ScheduledExecutorServiceShutdownHook {
 
@@ -23,17 +22,38 @@ public class DefaultScheduledExecutorServiceShutdownHook implements ScheduledExe
         shutdownTarget.shutdown();
         try {
             if (shutdownTarget.awaitTermination(TIMEOUT, TIME_UNIT)) {
-                log.debug("Oncebox's ScheduledExecutorService shutdown gracefully");
+                log.debug("oncebox's ScheduledExecutorService shutdown gracefully");
             } else {
                 log.warn(
-                        "Oncebox's ScheduledExecutorService didn't terminate within {} {}, forcing shutdown",
+                        "oncebox's ScheduledExecutorService didn't terminate within {} {}, forcing shutdown",
                         TIMEOUT, TIME_UNIT
                 );
                 shutdownTarget.shutdownNow();
+                awaitForcedTermination();
             }
         } catch (InterruptedException e) {
             shutdownTarget.shutdownNow();
-            log.error("Oncebox's ScheduledExecutorService shutdown was interrupted, forcing shutdown", e);
+            awaitForcedTermination();
+            log.error("oncebox's ScheduledExecutorService shutdown was interrupted, forcing shutdown", e);
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * Gives interrupted workers a short time to write the outcome of their batch before the pool closes.
+     */
+    private void awaitForcedTermination() {
+        try {
+            if (shutdownTarget.awaitTermination(FINALIZING_TIMEOUT, TIME_UNIT)) {
+                log.debug("oncebox's ScheduledExecutorService terminated after forced shutdown");
+            } else {
+                log.warn("""
+                      oncebox's ScheduledExecutorService didn't terminate within {} {} after forced shutdown, \
+                      events of the batches still in progress are left to stuck recovery""",
+                        FINALIZING_TIMEOUT, TIME_UNIT
+                );
+            }
+        } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
     }

@@ -40,17 +40,24 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
 
         SenderResult result = sendEvents(properties, events, lockToken);
 
-        manager.finalizeBatch(
-                events,
-                result.processedIds(),
-                result.failedIds(),
-                properties.getMaxRetries(),
-                retryCount -> {
-                    long retryDelayMs = (long) (Math.pow(properties.backoffMultiplier(), retryCount) * properties.backoffDelay());
-                    return Duration.ofMillis(retryDelayMs);
-                },
-                lockToken
-        );
+        boolean interrupted = Thread.interrupted();
+        try {
+            manager.finalizeBatch(
+                    events,
+                    result.processedIds(),
+                    result.failedIds(),
+                    properties.getMaxRetries(),
+                    retryCount -> {
+                        long retryDelayMs = (long) (Math.pow(properties.backoffMultiplier(), retryCount) * properties.backoffDelay());
+                        return Duration.ofMillis(retryDelayMs);
+                    },
+                    lockToken
+            );
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
 
         log.debug(
                 "Outbox events batch finalized, eventType={}, size={}, processed={}, failed={}, lockToken={}",

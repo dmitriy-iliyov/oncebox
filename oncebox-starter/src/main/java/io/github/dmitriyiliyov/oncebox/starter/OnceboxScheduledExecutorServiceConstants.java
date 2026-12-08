@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 public final class OnceboxScheduledExecutorServiceConstants {
 
     static final long TIMEOUT = 60;
+    static final long FINALIZING_TIMEOUT = 10;
     static final TimeUnit TIME_UNIT = TimeUnit.SECONDS;
 
     private OnceboxScheduledExecutorServiceConstants() {}

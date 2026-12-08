@@ -1,5 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.core.outbox;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,6 +53,11 @@ class DefaultOutboxProcessorUnitTests {
         lenient().when(properties.getTopic()).thenReturn("test-topic");
         lenient().when(properties.getBatchSize()).thenReturn(10);
         lenient().when(properties.getMaxRetries()).thenReturn(1);
+    }
+
+    @AfterEach
+    void clearInterruptFlag() {
+        Thread.interrupted();
     }
 
     @Test
@@ -209,6 +216,84 @@ class DefaultOutboxProcessorUnitTests {
 
         // then
         assertThat(second.toMillis()).isEqualTo(first.toMillis() * 3 / 2);
+    }
+
+    @Test
+    @DisplayName("UT process() when sender returns interrupted should finalize the batch on a thread that is not interrupted")
+    void process_whenSenderReturnsInterrupted_shouldFinalizeOnThreadThatIsNotInterrupted() {
+        // given
+        givenSenderReturnsInterrupted();
+        AtomicReference<Boolean> interruptedDuringFinalize = new AtomicReference<>();
+        doAnswer(invocation -> {
+            interruptedDuringFinalize.set(Thread.currentThread().isInterrupted());
+            return null;
+        }).when(manager).finalizeBatch(anyList(), any(), any(), anyInt(), any(), any(UUID.class));
+
+        // when
+        tested.process(properties);
+
+        // then
+        assertThat(interruptedDuringFinalize.get())
+                .as("interrupt flag seen by finalizeBatch")
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("UT process() when sender returns interrupted should keep the interrupt flag after finalizing")
+    void process_whenSenderReturnsInterrupted_shouldKeepInterruptFlagAfterFinalizing() {
+        // given
+        givenSenderReturnsInterrupted();
+
+        // when
+        tested.process(properties);
+
+        // then
+        verify(manager).finalizeBatch(anyList(), any(), any(), anyInt(), any(), any(UUID.class));
+        assertThat(Thread.interrupted()).as("interrupt flag after process()").isTrue();
+    }
+
+    @Test
+    @DisplayName("UT process() when sender returns interrupted and finalizeBatch throws should keep the interrupt flag")
+    void process_whenSenderReturnsInterruptedAndFinalizeThrows_shouldKeepInterruptFlag() {
+        // given
+        givenSenderReturnsInterrupted();
+        doThrow(new IllegalStateException("database down"))
+                .when(manager).finalizeBatch(anyList(), any(), any(), anyInt(), any(), any(UUID.class));
+
+        // when / then
+        assertThatThrownBy(() -> tested.process(properties))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("database down");
+        assertThat(Thread.interrupted()).as("interrupt flag after process()").isTrue();
+    }
+
+    @Test
+    @DisplayName("UT process() when thread is not interrupted should not set the interrupt flag")
+    void process_whenThreadIsNotInterrupted_shouldNotSetInterruptFlag() {
+        // given
+        OutboxEvent event = mock(OutboxEvent.class);
+        List<OutboxEvent> events = List.of(event);
+        when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
+        when(sender.sendEvents(topic, events)).thenReturn(new SenderResult(Set.of(), Set.of()));
+
+        // when
+        tested.process(properties);
+
+        // then
+        assertThat(Thread.interrupted()).as("interrupt flag after process()").isFalse();
+    }
+
+    /**
+     * The sender restores the flag after its wait for confirms was interrupted, as the Rabbit sender does on shutdown.
+     */
+    private void givenSenderReturnsInterrupted() {
+        OutboxEvent event = mock(OutboxEvent.class);
+        List<OutboxEvent> events = List.of(event);
+        when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
+        when(sender.sendEvents(topic, events)).thenAnswer(invocation -> {
+            Thread.currentThread().interrupt();
+            return new SenderResult(Set.of(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")), Set.of());
+        });
     }
 
     @SuppressWarnings("unchecked")
