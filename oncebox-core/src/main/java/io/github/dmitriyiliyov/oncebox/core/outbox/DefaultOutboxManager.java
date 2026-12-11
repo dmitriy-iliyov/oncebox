@@ -69,12 +69,12 @@ public class DefaultOutboxManager implements OutboxManager {
 
     @Transactional
     @Override
-    public void finalizeBatch(List<OutboxEvent> events,
-                              Set<UUID> processedIds,
-                              Set<UUID> failedIds,
-                              int maxRetryCount,
-                              Function<Integer, Duration> retryDelaySupplier,
-                              UUID lockToken) {
+    public FinalizationResult finalizeBatch(List<OutboxEvent> events,
+                                            Set<UUID> processedIds,
+                                            Set<UUID> failedIds,
+                                            int maxRetryCount,
+                                            Function<Integer, Duration> retryDelaySupplier,
+                                            UUID lockToken) {
         Objects.requireNonNull(lockToken, "lockToken cannot be null");
         if (maxRetryCount < 0) {
             throw new IllegalArgumentException("maxRetryCount cannot be negative");
@@ -86,7 +86,7 @@ public class DefaultOutboxManager implements OutboxManager {
 
         if (!hasProcessed && !hasFailed) {
             log.warn("Outbox events batch has neither processed nor failed ids, nothing to finalize, lockToken={}", lockToken);
-            return;
+            return FinalizationResult.empty();
         }
         if (hasProcessed && hasFailed) {
             int processedCount = processedIdsCopy.size();
@@ -98,16 +98,20 @@ public class DefaultOutboxManager implements OutboxManager {
 
         int expected = 0;
         int updated = 0;
+        int processed = 0;
+        int failed = 0;
 
         if (hasProcessed && !processedIdsCopy.isEmpty()) {
             expected += processedIdsCopy.size();
-            updated += repository.updateBatchStatusByLockToken(processedIdsCopy, lockToken, EventStatus.PROCESSED);
+            processed = repository.updateBatchStatusByLockToken(processedIdsCopy, lockToken, EventStatus.PROCESSED);
+            updated += processed;
         }
 
         if (hasFailed) {
             List<OutboxEvent> failedEvents = prepareFailedEvents(events, failedIds, maxRetryCount, retryDelaySupplier);
             expected += failedEvents.size();
-            updated += repository.partiallyUpdateBatchByLockToken(failedEvents, lockToken);
+            failed = repository.partiallyUpdateBatchByLockToken(failedEvents, lockToken);
+            updated += failed;
         }
 
         if (updated < expected) {
@@ -117,6 +121,7 @@ public class DefaultOutboxManager implements OutboxManager {
                     .formatted(expected - updated, expected, lockToken)
             );
         }
+        return new FinalizationResult(processed, failed);
     }
 
     private List<OutboxEvent> prepareFailedEvents(

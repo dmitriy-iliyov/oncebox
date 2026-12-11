@@ -4,6 +4,7 @@ import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqManager;
 import io.github.dmitriyiliyov.oncebox.core.utils.ListUtils;
+import io.github.dmitriyiliyov.oncebox.metrics.TransactionSynchronizationRegistrar;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -12,6 +13,12 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Counts DLQ events by action while delegating to an {@link OutboxDlqManager}.
+ * <p>
+ * {@code success_moved_to_outbox} grows only once the transaction that moved the events back to the outbox commits;
+ * outside a transaction it grows at once.
+ */
 public class OutboxDlqManagerMetricsDecorator implements OutboxDlqManager {
 
     private final Map<ActionType, Counter> actionCounters;
@@ -47,7 +54,9 @@ public class OutboxDlqManagerMetricsDecorator implements OutboxDlqManager {
     @Override
     public int deleteBatch(Set<UUID> ids) {
         int deletedCount = delegate.deleteBatch(ids);
-        actionCounters.get(ActionType.SUCCESS_MOVED_TO_OUTBOX).increment(deletedCount);
+        TransactionSynchronizationRegistrar.registerOrExecute(
+                () -> actionCounters.get(ActionType.SUCCESS_MOVED_TO_OUTBOX).increment(deletedCount)
+        );
         return deletedCount;
     }
 

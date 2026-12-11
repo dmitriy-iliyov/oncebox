@@ -5,24 +5,27 @@ import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqManager;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 class OutboxDlqManagerMetricsDecoratorUnitTests {
+
+    private static final UUID ID_1 = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1");
+    private static final UUID ID_2 = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2");
 
     @Mock
     OutboxDlqManager delegate;
@@ -35,6 +38,13 @@ class OutboxDlqManagerMetricsDecoratorUnitTests {
     void setUp() {
         registry = new SimpleMeterRegistry();
         tested = new OutboxDlqManagerMetricsDecorator(registry, delegate);
+    }
+
+    @AfterEach
+    void clearSynchronization() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
@@ -167,21 +177,53 @@ class OutboxDlqManagerMetricsDecoratorUnitTests {
     }
 
     @Test
-    @DisplayName("UT deleteBatch() should increment success moved counter")
-    void deleteBatch_shouldIncrementSuccessMovedCounter() {
+    @DisplayName("UT deleteBatch() when no transaction is active should grow success moved counter at once")
+    void deleteBatch_whenNoTransactionIsActive_shouldGrowSuccessMovedCounterAtOnce() {
         // given
-        Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
+        Set<UUID> ids = Set.of(ID_1, ID_2);
         Mockito.when(delegate.deleteBatch(ids)).thenReturn(2);
+
+        // when
+        int deleted = tested.deleteBatch(ids);
+
+        // then
+        assertThat(deleted).isEqualTo(2);
+        Mockito.verify(delegate).deleteBatch(ids);
+        assertThat(successMovedCounter().count()).isEqualTo(2.0);
+    }
+
+    @Test
+    @DisplayName("UT deleteBatch() when a transaction is active should grow success moved counter only after commit")
+    void deleteBatch_whenTransactionIsActive_shouldGrowSuccessMovedCounterOnlyAfterCommit() {
+        // given
+        Set<UUID> ids = Set.of(ID_1, ID_2);
+        Mockito.when(delegate.deleteBatch(ids)).thenReturn(2);
+        TransactionSynchronizationManager.initSynchronization();
 
         // when
         tested.deleteBatch(ids);
 
         // then
-        Mockito.verify(delegate).deleteBatch(ids);
-        Counter successMovedCounter = registry.get("outbox_dlq_events_by_action_type_rate_total")
-                .tag("action_type", "success_moved_to_outbox")
-                .counter();
-        Assertions.assertEquals(2.0, successMovedCounter.count());
+        assertThat(successMovedCounter().count()).as("before commit").isZero();
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        assertThat(successMovedCounter().count()).as("after commit").isEqualTo(2.0);
+    }
+
+    @Test
+    @DisplayName("UT deleteBatch() when the transaction rolls back should not grow success moved counter")
+    void deleteBatch_whenTransactionRollsBack_shouldNotGrowSuccessMovedCounter() {
+        // given
+        Set<UUID> ids = Set.of(ID_1, ID_2);
+        Mockito.when(delegate.deleteBatch(ids)).thenReturn(2);
+        TransactionSynchronizationManager.initSynchronization();
+
+        // when
+        tested.deleteBatch(ids);
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+        // then
+        assertThat(successMovedCounter().count()).isZero();
     }
 
     @Test
@@ -202,5 +244,11 @@ class OutboxDlqManagerMetricsDecoratorUnitTests {
                 .tag("action_type", "cleaned")
                 .counter();
         Assertions.assertEquals((double) deletedCount, cleanedCounter.count());
+    }
+
+    private Counter successMovedCounter() {
+        return registry.get("outbox_dlq_events_by_action_type_rate_total")
+                .tag("action_type", "success_moved_to_outbox")
+                .counter();
     }
 }

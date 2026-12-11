@@ -12,7 +12,8 @@ public enum ActionType {
     ATTEMPT_MOVE_TO_OUTBOX,
 
     /**
-     * Incremented upon the automatic deletion of a batch from the DLQ by the recovery process.
+     * Incremented by the number of events deleted from the DLQ after moving them back to the main outbox, once that
+     * transaction commits.
      */
     SUCCESS_MOVED_TO_OUTBOX,
 

@@ -18,8 +18,7 @@ import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -201,13 +200,80 @@ class DefaultOutboxManagerUnitTests {
     }
 
     @Test
-    @DisplayName("UT finalizeBatch() when both id sets are empty should write nothing")
-    void finalizeBatch_whenBothIdSetsAreEmpty_shouldWriteNothing() {
+    @DisplayName("UT finalizeBatch() when both id sets are empty should write nothing and return empty result")
+    void finalizeBatch_whenBothIdSetsAreEmpty_shouldWriteNothingAndReturnEmptyResult() {
         // when
-        tested.finalizeBatch(List.of(), Set.of(), Set.of(), 3, FIXED_DELAY, LOCK_TOKEN);
+        FinalizationResult result = tested.finalizeBatch(List.of(), Set.of(), Set.of(), 3, FIXED_DELAY, LOCK_TOKEN);
 
         // then
+        assertThat(result).isEqualTo(FinalizationResult.empty());
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("UT finalizeBatch() when both id sets are null should write nothing and return empty result")
+    void finalizeBatch_whenBothIdSetsAreNull_shouldWriteNothingAndReturnEmptyResult() {
+        // when
+        FinalizationResult result = tested.finalizeBatch(List.of(), null, null, 3, FIXED_DELAY, LOCK_TOKEN);
+
+        // then
+        assertThat(result).isEqualTo(FinalizationResult.empty());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("UT finalizeBatch() should return the numbers of rows the repository reports as updated")
+    void finalizeBatch_whenProcessedAndFailedIds_shouldReturnRowCountsReportedByRepository() {
+        // given
+        List<OutboxEvent> events = List.of(event(ID_1, 0), event(ID_2, 0), event(ID_3, 0));
+        when(repository.updateBatchStatusByLockToken(Set.of(ID_1, ID_2), LOCK_TOKEN, EventStatus.PROCESSED))
+                .thenReturn(2);
+        when(repository.partiallyUpdateBatchByLockToken(anyList(), eq(LOCK_TOKEN))).thenReturn(1);
+
+        // when
+        FinalizationResult result = tested.finalizeBatch(
+                events, Set.of(ID_1, ID_2), Set.of(ID_3), 3, FIXED_DELAY, LOCK_TOKEN
+        );
+
+        // then
+        assertThat(result).isEqualTo(new FinalizationResult(2, 1));
+    }
+
+    @Test
+    @DisplayName("UT finalizeBatch() when an id is both processed and failed should count it as failed only")
+    void finalizeBatch_whenIdIsBothProcessedAndFailed_shouldCountItAsFailedOnly() {
+        // given
+        List<OutboxEvent> events = List.of(event(ID_1, 0), event(ID_2, 0), event(ID_3, 0));
+        when(repository.updateBatchStatusByLockToken(Set.of(ID_2), LOCK_TOKEN, EventStatus.PROCESSED))
+                .thenReturn(1);
+        when(repository.partiallyUpdateBatchByLockToken(anyList(), eq(LOCK_TOKEN))).thenReturn(2);
+
+        // when
+        FinalizationResult result = tested.finalizeBatch(
+                events, Set.of(ID_1, ID_2), Set.of(ID_1, ID_3), 3, FIXED_DELAY, LOCK_TOKEN
+        );
+
+        // then
+        assertThat(result).isEqualTo(new FinalizationResult(1, 2));
+    }
+
+    @Test
+    @DisplayName("UT finalizeBatch() when another poller holds some rows should count only the rows updated")
+    void finalizeBatch_whenAnotherPollerHoldsSomeRows_shouldCountOnlyRowsUpdated() {
+        // given
+        List<OutboxEvent> events = List.of(event(ID_1, 0), event(ID_2, 0), event(ID_3, 0));
+        // the repository updates only the rows still held under LOCK_TOKEN
+        when(repository.updateBatchStatusByLockToken(Set.of(ID_1, ID_2), LOCK_TOKEN, EventStatus.PROCESSED))
+                .thenReturn(1);
+        when(repository.partiallyUpdateBatchByLockToken(anyList(), eq(LOCK_TOKEN))).thenReturn(0);
+
+        // when
+        FinalizationResult result = tested.finalizeBatch(
+                events, Set.of(ID_1, ID_2), Set.of(ID_3), 3, FIXED_DELAY, LOCK_TOKEN
+        );
+
+        // then
+        assertThat(result).isEqualTo(new FinalizationResult(1, 0));
     }
 
     @Test

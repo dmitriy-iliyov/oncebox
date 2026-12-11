@@ -97,14 +97,16 @@ public interface OutboxManager {
      * @param retryDelaySupplier  a function that gives the delay before the next retry from the retry count the
      *                            failed event will have after this attempt.
      * @param lockToken           the token the batch was loaded with.
+     * @return                    how many events this call actually wrote as processed and as failed; events left
+     *                            untouched because another poller holds them are not counted.
      * @throws IllegalArgumentException if {@code maxRetryCount} is negative.
      */
-    void finalizeBatch(List<OutboxEvent> events,
-                       Set<UUID> processedIds,
-                       Set<UUID> failedIds,
-                       int maxRetryCount,
-                       Function<Integer, Duration> retryDelaySupplier,
-                       UUID lockToken);
+    FinalizationResult finalizeBatch(List<OutboxEvent> events,
+                                     Set<UUID> processedIds,
+                                     Set<UUID> failedIds,
+                                     int maxRetryCount,
+                                     Function<Integer, Duration> retryDelaySupplier,
+                                     UUID lockToken);
 
     /**
      * Recovers events that have been in {@link EventStatus#IN_PROCESS} for at least the given duration by the

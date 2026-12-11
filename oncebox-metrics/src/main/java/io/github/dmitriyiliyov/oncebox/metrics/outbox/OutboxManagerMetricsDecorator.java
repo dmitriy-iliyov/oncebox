@@ -1,9 +1,7 @@
 package io.github.dmitriyiliyov.oncebox.metrics.outbox;
 
-import io.github.dmitriyiliyov.oncebox.core.outbox.EventStatus;
-import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxEvent;
-import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxManager;
-import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxPropertiesHolder;
+import io.github.dmitriyiliyov.oncebox.core.outbox.*;
+import io.github.dmitriyiliyov.oncebox.metrics.TransactionSynchronizationRegistrar;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -12,6 +10,16 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Counts outbox events by type and by action while delegating to an {@link OutboxManager}.
+ * <p>
+ * {@code outbox_events_rate_total{status=processed}} grows by the number of events {@code finalizeBatch} actually
+ * marked as processed, as {@link FinalizationResult} reports it. The delegate commits before returning, so the
+ * counter is incremented after the commit.
+ * <p>
+ * {@code success_moved_to_dlq} grows only once the transaction that moved the events to the DLQ commits; outside a
+ * transaction it grows at once.
+ */
 public class OutboxManagerMetricsDecorator implements OutboxManager {
 
     private static final EventStatus [] STATUSES = new EventStatus[] {EventStatus.PROCESSED};
@@ -77,22 +85,26 @@ public class OutboxManagerMetricsDecorator implements OutboxManager {
     }
 
     @Override
-    public void finalizeBatch(List<OutboxEvent> events,
-                              Set<UUID> processedIds,
-                              Set<UUID> failedIds,
-                              int maxRetryCount,
-                              Function<Integer, Duration> retryDelaySupplier,
-                              UUID lockToken) {
-        delegate.finalizeBatch(events, processedIds, failedIds, maxRetryCount, retryDelaySupplier, lockToken);
+    public FinalizationResult finalizeBatch(List<OutboxEvent> events,
+                                            Set<UUID> processedIds,
+                                            Set<UUID> failedIds,
+                                            int maxRetryCount,
+                                            Function<Integer, Duration> retryDelaySupplier,
+                                            UUID lockToken) {
+        FinalizationResult result = delegate.finalizeBatch(
+                events, processedIds, failedIds, maxRetryCount, retryDelaySupplier, lockToken
+        );
+
         if (!events.isEmpty()) {
             String eventType = events.getFirst().getEventType();
             if (eventType != null) {
-                Map<EventStatus, Counter> eventTypeCounter = counters.get(eventType);
-                if (processedIds != null) {
-                    eventTypeCounter.get(EventStatus.PROCESSED).increment(processedIds.size());
-                }
+                counters.get(eventType)
+                        .get(EventStatus.PROCESSED)
+                        .increment(result.markAsProcessed());
             }
         }
+
+        return result;
     }
 
     @Override
@@ -112,7 +124,9 @@ public class OutboxManagerMetricsDecorator implements OutboxManager {
     @Override
     public int deleteBatch(Set<UUID> ids) {
         int deletedCount = delegate.deleteBatch(ids);
-        actionCounters.get(ActionType.SUCCESS_MOVED_TO_DLQ).increment(deletedCount);
+        TransactionSynchronizationRegistrar.registerOrExecute(
+                () -> actionCounters.get(ActionType.SUCCESS_MOVED_TO_DLQ).increment(deletedCount)
+        );
         return deletedCount;
     }
 
@@ -137,7 +151,8 @@ public class OutboxManagerMetricsDecorator implements OutboxManager {
         CLEANED,
 
         /**
-         * Incremented upon the successful deletion of a batch from the main outbox after moving it to the DLQ.
+         * Incremented by the number of events deleted from the main outbox after moving them to the DLQ, once that
+         * transaction commits.
          */
         SUCCESS_MOVED_TO_DLQ;
     }

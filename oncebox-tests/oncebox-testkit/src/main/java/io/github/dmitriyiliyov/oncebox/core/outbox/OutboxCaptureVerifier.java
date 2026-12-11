@@ -45,11 +45,17 @@ public class OutboxCaptureVerifier {
         assertThat(manager.recoverStuckBatch(Duration.ZERO, 100)).isEqualTo(1);
         List<OutboxEvent> capturedByY = manager.loadBatch(EVENT_TYPE, 10, CAPTURE_Y);
         assertThat(capturedByY).extracting(OutboxEvent::getId).containsExactly(EVENT_ID);
-        manager.finalizeBatch(capturedByY, Set.of(EVENT_ID), Set.of(), 3, retryCount -> Duration.ZERO, CAPTURE_Y);
+        FinalizationResult byY = manager.finalizeBatch(
+                capturedByY, Set.of(EVENT_ID), Set.of(), 3, retryCount -> Duration.ZERO, CAPTURE_Y
+        );
 
-        manager.finalizeBatch(capturedByX, Set.of(), Set.of(EVENT_ID), 0, retryCount -> Duration.ZERO, CAPTURE_X);
+        FinalizationResult byX = manager.finalizeBatch(
+                capturedByX, Set.of(), Set.of(EVENT_ID), 0, retryCount -> Duration.ZERO, CAPTURE_X
+        );
 
         assertThat(status()).isEqualTo(EventStatus.PROCESSED);
+        assertThat(byY).as("Y holds the capture, its outcome is written").isEqualTo(new FinalizationResult(1, 0));
+        assertThat(byX).as("X lost the capture, nothing of its outcome is written").isEqualTo(FinalizationResult.empty());
     }
 
     /**
