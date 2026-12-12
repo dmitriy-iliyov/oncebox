@@ -2,6 +2,7 @@ package io.github.dmitriyiliyov.oncebox.dlq.api;
 
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
+import io.github.dmitriyiliyov.oncebox.dlq.api.exception.InvalidDlqFilterException;
 import io.github.dmitriyiliyov.oncebox.dlq.api.exception.OutboxDlqEventInProcessException;
 import io.github.dmitriyiliyov.oncebox.dlq.api.exception.OutboxDlqEventNotFoundException;
 import org.junit.jupiter.api.DisplayName;
@@ -16,12 +17,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class DefaultOutboxDlqApiServiceUnitTests {
+
+    private static final UUID EVENT_ID = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     @Mock
     OutboxDlqApiRepository repository;
@@ -116,7 +120,7 @@ public class DefaultOutboxDlqApiServiceUnitTests {
         OutboxDlqEventInProcessException e = assertThrows(
                 OutboxDlqEventInProcessException.class, () -> tested.updateStatus(id, DlqStatus.RESOLVED)
         );
-        assertEquals("Outbox DLQ event with id=%s is IN_PROCESS, interaction impossible".formatted(id), e.getDetail());
+        assertEquals("Outbox DLQ event with id=%s is IN_PROCESS, interaction impossible".formatted(id), e.getMessage());
         verify(repository).findByIdForUpdate(id);
         verifyNoMoreInteractions(repository);
     }
@@ -159,7 +163,6 @@ public class DefaultOutboxDlqApiServiceUnitTests {
         Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
         BatchUpdateRequest request = mock(BatchUpdateRequest.class);
         when(request.status()).thenReturn(DlqStatus.RESOLVED);
-        when(request.eventType()).thenReturn("ORDER_CREATED");
         when(request.ids()).thenReturn(ids);
         when(request.hasValidIds()).thenReturn(true);
 
@@ -196,6 +199,19 @@ public class DefaultOutboxDlqApiServiceUnitTests {
         assertEquals(result.status(), OperationStatus.POSSIBLE_PARTIAL_SUCCESS);
         verify(repository).updateBatchStatus(any(DlqFilter.class), eq(DlqStatus.IN_PROCESS));
         verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("UT updateBatchStatus() when request has both eventType and ids should throw and update nothing")
+    void updateBatchStatus_whenEventTypeAndIdsGiven_shouldThrowAndUpdateNothing() {
+        // given
+        BatchUpdateRequest request = new BatchUpdateRequest(Set.of(EVENT_ID), "ORDER_CREATED", DlqStatus.RESOLVED);
+
+        // when / then
+        assertThatThrownBy(() -> tested.updateBatchStatus(request))
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter cannot have both eventType and ids");
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -253,7 +269,6 @@ public class DefaultOutboxDlqApiServiceUnitTests {
         // given
         Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         BatchDeleteRequest request = mock(BatchDeleteRequest.class);
-        when(request.eventType()).thenReturn("ORDER_CREATED");
         when(request.ids()).thenReturn(ids);
         when(request.hasValidIds()).thenReturn(true);
 
@@ -289,5 +304,18 @@ public class DefaultOutboxDlqApiServiceUnitTests {
         assertEquals(5, result.processedCount());
         verify(repository).deleteBatch(any(DlqFilter.class), eq(DlqStatus.IN_PROCESS));
         verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("UT deleteBatch() when request has both eventType and ids should throw and delete nothing")
+    void deleteBatch_whenEventTypeAndIdsGiven_shouldThrowAndDeleteNothing() {
+        // given
+        BatchDeleteRequest request = new BatchDeleteRequest(Set.of(EVENT_ID), "ORDER_CREATED");
+
+        // when / then
+        assertThatThrownBy(() -> tested.deleteBatch(request))
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter cannot have both eventType and ids");
+        verifyNoInteractions(repository);
     }
 }

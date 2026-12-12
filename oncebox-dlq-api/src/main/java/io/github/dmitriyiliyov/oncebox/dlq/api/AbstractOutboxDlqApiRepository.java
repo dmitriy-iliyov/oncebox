@@ -159,7 +159,7 @@ public abstract class AbstractOutboxDlqApiRepository implements OutboxDlqApiRepo
                 params.add(convertIdParameter(id));
             }
         } else {
-            throw new InvalidDlqFilterException("Filter hasn't both params");
+            throw new InvalidDlqFilterException("Filter must have either eventType or ids");
         }
     }
 

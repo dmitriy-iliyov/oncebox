@@ -42,20 +42,20 @@ public class OutboxDlqControllerAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ProblemDetail handleNotFoundException(NotFoundException e, HttpServletRequest request) {
         log.debug("DLQ event not found: {}", request.getRequestURI());
-        return ProblemDetailFactory.dlqEventNotFound(e.getDetail(), request.getRequestURI(), clock.instant());
+        return ProblemDetailFactory.dlqEventNotFound(e.getMessage(), request.getRequestURI(), clock.instant());
     }
 
     @ExceptionHandler(OutboxDlqEventInProcessException.class)
     public ProblemDetail handleOutboxDlqEventInProcessException(OutboxDlqEventInProcessException e,
                                                                 HttpServletRequest request) {
         log.debug("DLQ event is in process: {}", request.getRequestURI());
-        return ProblemDetailFactory.dlqEventInProcess(e.getDetail(), request.getRequestURI(), clock.instant());
+        return ProblemDetailFactory.dlqEventInProcess(e.getMessage(), request.getRequestURI(), clock.instant());
     }
 
     @ExceptionHandler(InvalidDlqFilterException.class)
     public ProblemDetail handleInvalidDlqFilterException(InvalidDlqFilterException e, HttpServletRequest request) {
         log.debug("Invalid DLQ filter: {}", request.getRequestURI());
-        return ProblemDetailFactory.invalidDlqFilter(e.getDetail(), request.getRequestURI(), clock.instant());
+        return ProblemDetailFactory.invalidDlqFilter(e.getMessage(), request.getRequestURI(), clock.instant());
     }
 
     @ExceptionHandler(Exception.class)

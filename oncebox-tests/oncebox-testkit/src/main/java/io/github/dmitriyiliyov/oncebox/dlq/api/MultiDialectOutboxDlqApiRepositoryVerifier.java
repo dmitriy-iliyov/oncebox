@@ -327,7 +327,8 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
     public void updateBatchStatus_emptyIds_throwsException() {
         DlqFilter filter = DlqFilter.builder().status(DlqStatus.RESOLVED).ids(Set.of()).build();
         assertThatThrownBy(() -> repository.updateBatchStatus(filter, DlqStatus.IN_PROCESS))
-                .isInstanceOf(InvalidDlqFilterException.class);
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter must have either eventType or ids");
     }
 
     public void updateBatchStatus_skipsInProcess() {
@@ -406,9 +407,15 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
     }
 
     public void updateBatchStatus_neitherIdsNorEventType_throwsException() {
+        OutboxDlqEvent stored = buildEvent(DlqStatus.MOVED);
+        saveBatch(List.of(stored));
+
         DlqFilter filter = DlqFilter.builder().status(DlqStatus.RESOLVED).build();
         assertThatThrownBy(() -> repository.updateBatchStatus(filter, DlqStatus.IN_PROCESS))
-                .isInstanceOf(InvalidDlqFilterException.class);
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter must have either eventType or ids");
+
+        assertThat(repository.findById(stored.getId()).get().getDlqStatus()).isEqualTo(DlqStatus.MOVED);
     }
 
     public void updateBatchStatus_withoutStatus_throwsException() {
@@ -483,7 +490,8 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
     public void deleteBatch_emptyIds_throwsException() {
         DlqFilter filter = DlqFilter.builder().ids(Set.of()).build();
         assertThatThrownBy(() -> repository.deleteBatch(filter, DlqStatus.IN_PROCESS))
-                .isInstanceOf(InvalidDlqFilterException.class);
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter must have either eventType or ids");
     }
 
     public void deleteBatch_doesNotAffectOtherEvents() {
@@ -524,9 +532,15 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
     }
 
     public void deleteBatch_neitherIdsNorEventType_throwsException() {
+        OutboxDlqEvent stored = buildEvent(DlqStatus.MOVED);
+        saveBatch(List.of(stored));
+
         DlqFilter filter = DlqFilter.builder().build();
         assertThatThrownBy(() -> repository.deleteBatch(filter, DlqStatus.IN_PROCESS))
-                .isInstanceOf(InvalidDlqFilterException.class);
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter must have either eventType or ids");
+
+        assertThat(repository.findById(stored.getId())).isPresent();
     }
 
     public OutboxDlqEvent buildEvent(DlqStatus dlqStatus) {

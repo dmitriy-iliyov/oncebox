@@ -2,6 +2,7 @@ package io.github.dmitriyiliyov.oncebox.dlq.api;
 
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.utils.SetUtils;
+import io.github.dmitriyiliyov.oncebox.dlq.api.exception.InvalidDlqFilterException;
 
 import java.util.Set;
 import java.util.UUID;
@@ -68,6 +69,9 @@ public class DlqFilter {
         }
 
         public DlqFilter build() {
+            if (eventType != null && !eventType.isBlank() && !SetUtils.isEmpty(ids)) {
+                throw new InvalidDlqFilterException("Filter cannot have both eventType and ids");
+            }
             return new DlqFilter(status, eventType, ids);
         }
     }

@@ -59,12 +59,12 @@ class OutboxDlqControllerIntegrationTests {
     @DisplayName("IT GET /{id} when not found should return 404")
     void get_notFound_returns404() throws Exception {
         UUID id = UUID.randomUUID();
-        when(manager.findById(id)).thenThrow(new OutboxDlqEventNotFoundException("Event not found"));
+        when(manager.findById(id)).thenThrow(new OutboxDlqEventNotFoundException(id));
 
         mockMvc.perform(get("/api/outbox-dlq/events/{id}", id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("DLQ event not found"))
-                .andExpect(jsonPath("$.detail").value("Event not found"))
+                .andExpect(jsonPath("$.detail").value("No OutboxDlqEvent found with id=" + id))
                 .andExpect(jsonPath("$.type").value("https://oncebox.io/errors/dlq-event-not-found"));
     }
 
@@ -282,7 +282,7 @@ class OutboxDlqControllerIntegrationTests {
     void updateStatus_notFound_returns404() throws Exception {
         UUID id = UUID.randomUUID();
         DlqStatusDto dto = new DlqStatusDto(DlqStatus.RESOLVED);
-        doThrow(new OutboxDlqEventNotFoundException("Not found")).when(manager).updateStatus(eq(id), any(DlqStatus.class));
+        doThrow(new OutboxDlqEventNotFoundException(id)).when(manager).updateStatus(eq(id), any(DlqStatus.class));
 
         mockMvc.perform(patch("/api/outbox-dlq/events/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -530,7 +530,7 @@ class OutboxDlqControllerIntegrationTests {
     @DisplayName("IT DELETE /{id} when not found should return 404")
     void delete_notFound_returns404() throws Exception {
         UUID id = UUID.randomUUID();
-        when(manager.deleteById(id)).thenThrow(new OutboxDlqEventNotFoundException("Not found"));
+        when(manager.deleteById(id)).thenThrow(new OutboxDlqEventNotFoundException(id));
 
         mockMvc.perform(delete("/api/outbox-dlq/events/{id}", id))
                 .andExpect(status().isNotFound())
@@ -648,7 +648,7 @@ class OutboxDlqControllerIntegrationTests {
     @DisplayName("IT error response contains timestamp and path properties")
     void errorResponse_containsTimestampAndPath() throws Exception {
         UUID id = UUID.randomUUID();
-        when(manager.findById(id)).thenThrow(new OutboxDlqEventNotFoundException("Not found"));
+        when(manager.findById(id)).thenThrow(new OutboxDlqEventNotFoundException(id));
 
         mockMvc.perform(get("/api/outbox-dlq/events/{id}", id))
                 .andExpect(status().isNotFound())

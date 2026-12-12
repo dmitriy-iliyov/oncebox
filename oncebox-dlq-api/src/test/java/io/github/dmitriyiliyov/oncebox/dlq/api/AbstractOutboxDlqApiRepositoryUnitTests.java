@@ -375,7 +375,10 @@ class AbstractOutboxDlqApiRepositoryUnitTests {
         when(filter.hasIds()).thenReturn(false);
 
         assertThatThrownBy(() -> tested.updateBatchStatus(filter, DlqStatus.IN_PROCESS))
-                .isInstanceOf(InvalidDlqFilterException.class);
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter must have either eventType or ids");
+
+        verifyNoInteractions(jdbcTemplate);
     }
 
     @Test
@@ -441,7 +444,10 @@ class AbstractOutboxDlqApiRepositoryUnitTests {
         when(filter.hasIds()).thenReturn(false);
 
         assertThatThrownBy(() -> tested.deleteBatch(filter, DlqStatus.IN_PROCESS))
-                .isInstanceOf(InvalidDlqFilterException.class);
+                .isInstanceOf(InvalidDlqFilterException.class)
+                .hasMessage("Filter must have either eventType or ids");
+
+        verifyNoInteractions(jdbcTemplate);
     }
 
     private static final String DB_NOW = "db_now()";

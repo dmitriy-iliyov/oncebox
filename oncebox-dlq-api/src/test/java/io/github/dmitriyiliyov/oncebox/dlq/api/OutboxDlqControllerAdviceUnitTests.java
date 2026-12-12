@@ -84,12 +84,12 @@ class OutboxDlqControllerAdviceUnitTests {
     void handleInvalidDlqFilterException_shouldAnswer400() {
         // when
         ProblemDetail problemDetail =
-                tested.handleInvalidDlqFilterException(new InvalidDlqFilterException("Filter hasn't both params"), request);
+                tested.handleInvalidDlqFilterException(new InvalidDlqFilterException("Filter must have either eventType or ids"), request);
 
         // then
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(problemDetail.getType()).isEqualTo(ProblemTypes.INVALID_DLQ_FILTER);
-        assertThat(problemDetail.getDetail()).isEqualTo("Filter hasn't both params");
+        assertThat(problemDetail.getDetail()).isEqualTo("Filter must have either eventType or ids");
         assertStamped(problemDetail);
     }
 
