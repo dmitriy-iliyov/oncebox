@@ -1,4 +1,4 @@
-package io.github.dmitriyiliyov.oncebox.starter;
+package io.github.dmitriyiliyov.oncebox.core;
 
 /**
  * Command interface to create an oncebox job.

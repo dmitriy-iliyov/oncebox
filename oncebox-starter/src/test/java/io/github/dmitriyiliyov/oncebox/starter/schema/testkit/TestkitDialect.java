@@ -2,13 +2,9 @@ package io.github.dmitriyiliyov.oncebox.starter.schema.testkit;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import io.github.dmitriyiliyov.oncebox.core.MySqlDatabaseClock;
-import io.github.dmitriyiliyov.oncebox.core.OracleDatabaseClock;
-import io.github.dmitriyiliyov.oncebox.core.PostgreSqlDatabaseClock;
-import io.github.dmitriyiliyov.oncebox.core.TestDatabaseClock;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepositoryVerifier.IdExtractor;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepositoryVerifier.IdPreparer;
-import io.github.dmitriyiliyov.oncebox.core.locks.SetupJobScript;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepositoryVerifier.IdExtractor;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepositoryVerifier.IdPreparer;
+import io.github.dmitriyiliyov.oncebox.core.*;
 import io.github.dmitriyiliyov.oncebox.core.utils.DefaultBytesResultSetMapper;
 import io.github.dmitriyiliyov.oncebox.core.utils.DefaultResultSetMapper;
 import io.github.dmitriyiliyov.oncebox.core.utils.ResultSetMapper;

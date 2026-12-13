@@ -1,6 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.starter;
 
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.starter.inbox.InboxProperties;
 import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxProperties;
 import io.micrometer.core.instrument.MeterRegistry;

@@ -1,9 +1,10 @@
 package io.github.dmitriyiliyov.oncebox.starter.inbox;
 
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxJob;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxJobCreateCommand;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxScheduler;
 import io.github.dmitriyiliyov.oncebox.core.inbox.*;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
-import io.github.dmitriyiliyov.oncebox.core.locks.OnceboxJob;
 import io.github.dmitriyiliyov.oncebox.starter.*;
 import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -12,7 +13,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
@@ -138,16 +138,14 @@ public class InboxAutoConfiguration {
             matchIfMissing = true
     )
     public OnceboxJobCreateCommand inboxCleanUpJobCreateCommand(OnceboxProperties properties,
-                                                                @Qualifier("onceboxJdbcTemplate") JdbcTemplate jdbcTemplate) {
+                                                                OnceboxRepositoryFactory repositoryFactory) {
         DistributedLockPropertiesResolver.LockDurations lockDurations = DistributedLockPropertiesResolver.resolve(
                 properties.getDistributedLock(),
                 inboxProperties.getCleanUp().getPolling()
         );
-        return new DefaultOnceboxJobCreateCommand(
-                jdbcTemplate,
+        return repositoryFactory.createOnceboxJobCreateCommand(
                 OnceboxJob.INBOX_CLEANUP.getJobName(),
-                lockDurations.atLeastFor(),
-                lockDurations.atMostFor()
+                lockDurations
         );
     }
 }

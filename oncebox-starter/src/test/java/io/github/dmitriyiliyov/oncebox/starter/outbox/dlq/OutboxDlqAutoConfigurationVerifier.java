@@ -1,6 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.starter.outbox.dlq;
 
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.*;
 import io.github.dmitriyiliyov.oncebox.dlq.api.*;
 import io.github.dmitriyiliyov.oncebox.metrics.outbox.dlq.OutboxDlqManagerMetricsDecorator;

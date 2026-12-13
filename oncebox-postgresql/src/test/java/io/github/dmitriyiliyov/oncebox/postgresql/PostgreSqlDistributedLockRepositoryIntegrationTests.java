@@ -1,6 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.postgresql;
 
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepositoryVerifier;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepositoryVerifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -2,6 +2,7 @@ package io.github.dmitriyiliyov.oncebox.starter.outbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dmitriyiliyov.oncebox.aop.OutboxPublishAspect;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxJobCreateCommand;
 import io.github.dmitriyiliyov.oncebox.core.outbox.*;
 import io.github.dmitriyiliyov.oncebox.metrics.outbox.OutboxManagerMetricsDecorator;
 import io.github.dmitriyiliyov.oncebox.metrics.outbox.OutboxMetrics;
@@ -11,7 +12,6 @@ import io.github.dmitriyiliyov.oncebox.metrics.outbox.utils.NoopOutboxCache;
 import io.github.dmitriyiliyov.oncebox.metrics.outbox.utils.OutboxCache;
 import io.github.dmitriyiliyov.oncebox.metrics.outbox.utils.SimpleOutboxCache;
 import io.github.dmitriyiliyov.oncebox.starter.OnceboxAutoConfiguration;
-import io.github.dmitriyiliyov.oncebox.starter.OnceboxJobCreateCommand;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

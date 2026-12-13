@@ -1,7 +1,8 @@
 package io.github.dmitriyiliyov.oncebox.starter;
 
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxJobCreateCommand;
 import io.github.dmitriyiliyov.oncebox.core.inbox.InboxRepository;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxRepository;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqRepository;
 import io.github.dmitriyiliyov.oncebox.mysql.*;
@@ -16,6 +17,19 @@ public class MySqlOnceboxRepositoryFactory implements OnceboxRepositoryFactory {
 
     public MySqlOnceboxRepositoryFactory(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate cannot be null");
+    }
+
+    @Override
+    public OnceboxJobCreateCommand createOnceboxJobCreateCommand(
+            String jobName,
+            DistributedLockPropertiesResolver.LockDurations lockDurations
+    ) {
+        return new MySqlOnceboxJobCreateCommand(
+                jdbcTemplate,
+                jobName,
+                lockDurations.atLeastFor(),
+                lockDurations.atMostFor()
+        );
     }
 
     @Override

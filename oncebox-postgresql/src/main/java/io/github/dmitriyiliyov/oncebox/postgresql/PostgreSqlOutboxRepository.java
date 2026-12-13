@@ -30,7 +30,6 @@ public class PostgreSqlOutboxRepository extends AbstractOutboxRepository {
         this.mapper = Objects.requireNonNull(mapper, "mapper cannot be null");
     }
 
-
     @Override
     protected void setCreatedAt(PreparedStatement ps, int parameterIndex, Instant createdAt) throws SQLException {
         ps.setObject(parameterIndex, OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC));

@@ -1,9 +1,9 @@
 package io.github.dmitriyiliyov.oncebox.starter.schema.testkit;
 
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepositoryVerifier;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxSchemaMigrator;
 import io.github.dmitriyiliyov.oncebox.core.TestDatabaseClock;
 import io.github.dmitriyiliyov.oncebox.core.inbox.InboxRepositoryVerifier;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepositoryVerifier;
 import io.github.dmitriyiliyov.oncebox.core.outbox.AbstractOutboxRepositoryIntegrationTests;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqRepositoryVerifier;
 import io.github.dmitriyiliyov.oncebox.starter.OnceboxFeature;

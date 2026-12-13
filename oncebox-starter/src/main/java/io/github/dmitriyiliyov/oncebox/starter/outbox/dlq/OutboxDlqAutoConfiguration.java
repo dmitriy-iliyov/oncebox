@@ -1,20 +1,19 @@
 package io.github.dmitriyiliyov.oncebox.starter.outbox.dlq;
 
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxJob;
+import io.github.dmitriyiliyov.oncebox.core.OnceboxJobCreateCommand;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxScheduler;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
-import io.github.dmitriyiliyov.oncebox.core.locks.OnceboxJob;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxManager;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.*;
 import io.github.dmitriyiliyov.oncebox.core.polling.OnceboxScheduleStrategy;
 import io.github.dmitriyiliyov.oncebox.starter.*;
 import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxProperties;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.concurrent.ScheduledExecutorService;
@@ -156,16 +155,14 @@ public class OutboxDlqAutoConfiguration {
             matchIfMissing = true
     )
     public OnceboxJobCreateCommand outboxDlqCleanUpJobCreateCommand(OnceboxProperties properties,
-                                                                    @Qualifier("onceboxJdbcTemplate") JdbcTemplate jdbcTemplate) {
+                                                                    OnceboxRepositoryFactory repositoryFactory) {
         DistributedLockPropertiesResolver.LockDurations lockDurations = DistributedLockPropertiesResolver.resolve(
                 properties.getDistributedLock(),
                 outboxProperties.getDlq().getCleanUp().getPolling()
         );
-        return new DefaultOnceboxJobCreateCommand(
-                jdbcTemplate,
+        return repositoryFactory.createOnceboxJobCreateCommand(
                 OnceboxJob.OUTBOX_DLQ_CLEANUP.getJobName(),
-                lockDurations.atLeastFor(),
-                lockDurations.atMostFor()
+                lockDurations
         );
     }
 }

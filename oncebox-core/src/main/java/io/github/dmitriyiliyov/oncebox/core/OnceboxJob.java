@@ -1,4 +1,4 @@
-package io.github.dmitriyiliyov.oncebox.core.locks;
+package io.github.dmitriyiliyov.oncebox.core;
 
 /**
  * Clean-up jobs that run on one instance at a time. The job name is the key of the job's row in

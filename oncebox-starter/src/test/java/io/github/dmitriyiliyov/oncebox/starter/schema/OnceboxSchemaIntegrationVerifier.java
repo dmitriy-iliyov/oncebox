@@ -1,15 +1,15 @@
 package io.github.dmitriyiliyov.oncebox.starter.schema;
 
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxSchemaMigrator;
 import io.github.dmitriyiliyov.oncebox.core.inbox.InboxRepository;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.outbox.EventStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxRepository;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqRepository;
-import io.github.dmitriyiliyov.oncebox.starter.DefaultOnceboxJobCreateCommand;
+import io.github.dmitriyiliyov.oncebox.starter.DistributedLockPropertiesResolver.LockDurations;
 import io.github.dmitriyiliyov.oncebox.starter.OnceboxFeature;
 import io.github.dmitriyiliyov.oncebox.starter.OnceboxRepositoryFactory;
 
@@ -177,7 +177,7 @@ public class OnceboxSchemaIntegrationVerifier {
     }
 
     private void createJob() {
-        new DefaultOnceboxJobCreateCommand(database.jdbcTemplate(), JOB_NAME, 1_000L, 60_000L).create();
+        repositories.createOnceboxJobCreateCommand(JOB_NAME, new LockDurations(1_000L, 60_000L)).create();
     }
 
     private static OutboxEvent outboxEvent() {

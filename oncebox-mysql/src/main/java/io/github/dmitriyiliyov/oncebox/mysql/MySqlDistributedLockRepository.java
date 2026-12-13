@@ -1,6 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.mysql;
 
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.utils.BytesSqlUuidHelper;
 import org.springframework.jdbc.core.JdbcTemplate;
 

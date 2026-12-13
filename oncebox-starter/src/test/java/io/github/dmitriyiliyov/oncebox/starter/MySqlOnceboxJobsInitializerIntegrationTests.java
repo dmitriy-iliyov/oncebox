@@ -31,4 +31,16 @@ class MySqlOnceboxJobsInitializerIntegrationTests {
     void shouldExecuteCommandsAndSaveToDatabase_whenInboxEnabled() {
         verifier.shouldExecuteCommandsAndSaveToDatabase_whenInboxEnabled();
     }
+
+    @Test
+    @DisplayName("IT restart when lock durations change should update them for every job in MySQL")
+    void restart_whenLockDurationsChange_shouldUpdateThemForEveryJob() {
+        verifier.restart_whenLockDurationsChange_shouldUpdateThemForEveryJob();
+    }
+
+    @Test
+    @DisplayName("IT restart when polling changes should update durations of every job from its own polling in MySQL")
+    void restart_whenPollingChanges_shouldUpdateDurationsOfEveryJobFromItsOwnPolling() {
+        verifier.restart_whenPollingChanges_shouldUpdateDurationsOfEveryJobFromItsOwnPolling();
+    }
 }

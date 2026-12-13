@@ -1,9 +1,9 @@
 package io.github.dmitriyiliyov.oncebox.starter.inbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.inbox.*;
 import io.github.dmitriyiliyov.oncebox.core.inbox.cache.IdempotentConsumerCacheDecorator;
-import io.github.dmitriyiliyov.oncebox.core.locks.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.metrics.inbox.IdempotentConsumerMetricsDecorator;
 import io.github.dmitriyiliyov.oncebox.metrics.inbox.InboxManagerMetricsDecorator;
 import io.github.dmitriyiliyov.oncebox.metrics.inbox.MetricsInboxCacheListener;

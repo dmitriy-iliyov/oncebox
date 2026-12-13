@@ -1,4 +1,4 @@
-package io.github.dmitriyiliyov.oncebox.core.locks;
+package io.github.dmitriyiliyov.oncebox.core;
 
 import java.util.UUID;
 
