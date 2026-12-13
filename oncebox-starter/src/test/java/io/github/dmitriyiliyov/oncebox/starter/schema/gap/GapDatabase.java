@@ -7,7 +7,9 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
@@ -72,7 +74,8 @@ final class GapDatabase {
     }
 
     // columns, primary key and indexes of a table as the JDBC driver reports them, with the names the database
-    // generates itself (Oracle SYS_C...) masked, so two tables created by the same DDL compare equal
+    // generates itself (Oracle SYS_C...) masked, so two tables created by the same DDL compare equal.
+    // The indexes of PostgreSQL are read from the database instead, see postgreSqlIndexes.
     List<String> shape(String table) {
         String actual = actualName(table);
         return jdbcTemplate.execute((ConnectionCallback<List<String>>) connection -> {
@@ -82,7 +85,9 @@ final class GapDatabase {
             List<String> shape = new ArrayList<>();
             shape.addAll(columns(metaData, catalog, schema, actual));
             shape.add(primaryKey(metaData, catalog, schema, actual));
-            shape.addAll(indexes(metaData, catalog, schema, actual));
+            shape.addAll(GapDialect.POSTGRESQL == dialect
+                    ? postgreSqlIndexes(connection, schema, actual)
+                    : indexes(metaData, catalog, schema, actual));
             return shape;
         });
     }
@@ -154,11 +159,30 @@ final class GapDatabase {
                         rs.getString("FILTER_CONDITION")
                 ));
                 columnsByIndex.computeIfAbsent(masked, ignored -> new TreeMap<>())
-                        .put(rs.getInt("ORDINAL_POSITION"), String.valueOf(rs.getString("COLUMN_NAME")));
+                        .put(rs.getInt("ORDINAL_POSITION"),
+                                "%s %s".formatted(rs.getString("COLUMN_NAME"), rs.getString("ASC_OR_DESC")));
             }
         }
         Set<String> indexes = new TreeSet<>();
         headerByIndex.forEach((name, header) -> indexes.add(header + " " + columnsByIndex.get(name).values()));
+        return indexes;
+    }
+
+    // the driver reports neither the place of nulls nor the access method, and an included column looks like a key one;
+    // the definition has them all
+    private static List<String> postgreSqlIndexes(Connection connection, String schema, String table)
+            throws SQLException {
+        String sql = "SELECT indexdef FROM pg_indexes WHERE schemaname = ? AND tablename = ? ORDER BY indexname";
+        List<String> indexes = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, schema);
+            ps.setString(2, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    indexes.add(rs.getString("indexdef"));
+                }
+            }
+        }
         return indexes;
     }
 
