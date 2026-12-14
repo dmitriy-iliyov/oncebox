@@ -180,6 +180,30 @@ class DefaultOutboxManagerUnitTests {
     }
 
     @Test
+    @DisplayName("UT releaseBatch() should return the events to PENDING under their lock token and write nothing else")
+    void releaseBatch_whenCalled_shouldReturnEventsToPendingUnderLockToken() {
+        // given
+        Set<UUID> ids = Set.of(ID_1, ID_2);
+
+        // when
+        tested.releaseBatch(ids, LOCK_TOKEN);
+
+        // then
+        verify(repository).updateBatchStatusByLockToken(ids, LOCK_TOKEN, EventStatus.PENDING);
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    @DisplayName("UT releaseBatch() when lockToken is null should throw and release nothing")
+    void releaseBatch_whenLockTokenIsNull_shouldThrowAndReleaseNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.releaseBatch(Set.of(ID_1), null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("lockToken cannot be null");
+        verifyNoInteractions(repository);
+    }
+
+    @Test
     @DisplayName("UT finalizeBatch() when lockToken is null should throw and write nothing")
     void finalizeBatch_whenLockTokenIsNull_shouldThrowAndWriteNothing() {
         // when / then

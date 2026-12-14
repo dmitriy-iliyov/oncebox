@@ -85,6 +85,11 @@ public class OutboxManagerMetricsDecorator implements OutboxManager {
     }
 
     @Override
+    public void releaseBatch(Set<UUID> ids, UUID lockToken) {
+        delegate.releaseBatch(ids, lockToken);
+    }
+
+    @Override
     public FinalizationResult finalizeBatch(List<OutboxEvent> events,
                                             Set<UUID> processedIds,
                                             Set<UUID> failedIds,

@@ -195,6 +195,20 @@ public class OutboxManagerMetricsDecoratorUnitTests {
     }
 
     @Test
+    @DisplayName("UT releaseBatch() should hand the ids and the lock token to the delegate")
+    void releaseBatch_whenCalled_shouldHandIdsAndLockTokenToDelegate() {
+        // given
+        Set<UUID> ids = Set.of(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+
+        // when
+        tested.releaseBatch(ids, LOCK_TOKEN);
+
+        // then
+        verify(outboxManager).releaseBatch(ids, LOCK_TOKEN);
+        verifyNoMoreInteractions(outboxManager);
+    }
+
+    @Test
     @DisplayName("UT recoverStuckBatch() should delegate and increment recovered counter")
     void recoverStuckBatch_shouldDelegateAndIncrementRecoveredCounter() {
         // given

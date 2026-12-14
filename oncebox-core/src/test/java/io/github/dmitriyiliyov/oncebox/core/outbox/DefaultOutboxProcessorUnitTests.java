@@ -53,6 +53,9 @@ class DefaultOutboxProcessorUnitTests {
         lenient().when(properties.getTopic()).thenReturn("test-topic");
         lenient().when(properties.getBatchSize()).thenReturn(10);
         lenient().when(properties.getMaxRetries()).thenReturn(1);
+        lenient().when(sender.isAvailable()).thenReturn(true);
+        lenient().when(manager.finalizeBatch(anyList(), any(), any(), anyInt(), any(), any(UUID.class)))
+                .thenReturn(FinalizationResult.empty());
     }
 
     @AfterEach
@@ -77,8 +80,8 @@ class DefaultOutboxProcessorUnitTests {
     }
 
     @Test
-    @DisplayName("UT process() when properties non null, should send and finalize")
-    void process_whenPropertiesNonNull_shouldSendAndFinalize() {
+    @DisplayName("UT process() when a batch is loaded should send and finalize it")
+    void process_whenBatchIsLoaded_shouldSendAndFinalizeIt() {
         // given
         OutboxEvent event1 = mock(OutboxEvent.class);
         OutboxEvent event2 = mock(OutboxEvent.class);
@@ -100,7 +103,7 @@ class DefaultOutboxProcessorUnitTests {
         verify(sender, times(1)).sendEvents(topic, events);
         verify(manager, times(1)).finalizeBatch(eq(events), eq(processedIds), eq(failedIds),
                 eq(maxRetries), any(Function.class), any(UUID.class));
-        verifyNoMoreInteractions(manager, sender);
+        verifyNoMoreInteractions(manager);
     }
 
     @Test
@@ -126,7 +129,7 @@ class DefaultOutboxProcessorUnitTests {
     }
 
     @Test
-    @DisplayName("UT process() when sender throws, should finalize all as failed")
+    @DisplayName("UT process() when the sender throws should finalize the whole batch as failed")
     void process_whenSenderThrows_shouldFinalizeAllAsFailed() {
         // given
         OutboxEvent event1 = mock(OutboxEvent.class);
@@ -153,40 +156,86 @@ class DefaultOutboxProcessorUnitTests {
 
         assertThat(processedCaptor.getValue()).isNull();
         assertThat(failedCaptor.getValue()).containsExactlyInAnyOrder(id1, id2);
-        verifyNoMoreInteractions(manager, sender);
+        verifyNoMoreInteractions(manager);
     }
 
     @Test
-    @DisplayName("UT process() when properties is null, should throw NPE")
-    void process_whenPropertiesAreNull_shouldThrow() {
+    @DisplayName("UT process() when properties is null should throw NullPointerException")
+    void process_whenPropertiesIsNull_shouldThrowNullPointerException() {
+        // when / then
         assertThatThrownBy(() -> tested.process(null))
-                .isInstanceOf(NullPointerException.class);
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("properties cannot be null");
         verifyNoInteractions(manager, sender);
     }
 
     @Test
-    @DisplayName("UT process() when loaded events is null, should early returns")
-    public void process_whenLoadedEventsIsNull_shouldEarlyReturns() {
+    @DisplayName("UT process() when the loaded batch is null should return 0 and send nothing")
+    void process_whenLoadedBatchIsNull_shouldReturnZeroAndSendNothing() {
         // given
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(null);
+
+        // when
+        int processed = tested.process(properties);
+
+        // then
+        assertThat(processed).isZero();
+        verify(sender, never()).sendEvents(any(), any());
+        verify(manager).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
+        verifyNoMoreInteractions(manager);
+    }
+
+    @Test
+    @DisplayName("UT process() when the loaded batch is empty should return 0 and send nothing")
+    void process_whenLoadedBatchIsEmpty_shouldReturnZeroAndSendNothing() {
+        // given
+        when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(List.of());
+
+        // when
+        int processed = tested.process(properties);
+
+        // then
+        assertThat(processed).isZero();
+        verify(sender, never()).sendEvents(any(), any());
+        verify(manager).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
+        verifyNoMoreInteractions(manager);
+    }
+
+    @Test
+    @DisplayName("UT process() when the sender is not available should return 0 and load nothing")
+    void process_whenSenderIsNotAvailable_shouldReturnZeroAndLoadNothing() {
+        // given
+        when(sender.isAvailable()).thenReturn(false);
+
+        // when
+        int processed = tested.process(properties);
+
+        // then
+        assertThat(processed).isZero();
+        verifyNoInteractions(manager);
+        verify(sender, never()).sendEvents(any(), any());
+    }
+
+    @Test
+    @DisplayName("UT process() when the sender becomes unavailable after the load should release the batch by its lock token unsent")
+    void process_whenSenderBecomesUnavailableAfterLoad_shouldReleaseBatchUnsent() {
+        // given
+        UUID firstId = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        UUID secondId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        OutboxEvent first = new OutboxEvent(firstId, eventType, "payload-type", "{}");
+        OutboxEvent second = new OutboxEvent(secondId, eventType, "payload-type", "{}");
+        when(sender.isAvailable()).thenReturn(true, false);
+        when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(List.of(first, second));
 
         // when
         tested.process(properties);
 
         // then
-        verify(manager, times(1)).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
+        ArgumentCaptor<UUID> loadToken = ArgumentCaptor.forClass(UUID.class);
+        verify(manager).loadBatch(eq(eventType), eq(batchSize), loadToken.capture());
+        verify(manager).releaseBatch(Set.of(firstId, secondId), loadToken.getValue());
         verifyNoMoreInteractions(manager);
-    }
-
-    @Test
-    @DisplayName("UT process() when loaded events is empty, should early returns")
-    void process_whenLoadedEventsIsEmpty_shouldEarlyReturn() {
-        when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(List.of());
-
-        tested.process(properties);
-
-        verify(manager).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
-        verifyNoMoreInteractions(manager, sender);
+        verify(sender, never()).sendEvents(any(), any());
     }
 
     @Test
@@ -226,7 +275,7 @@ class DefaultOutboxProcessorUnitTests {
         AtomicReference<Boolean> interruptedDuringFinalize = new AtomicReference<>();
         doAnswer(invocation -> {
             interruptedDuringFinalize.set(Thread.currentThread().isInterrupted());
-            return null;
+            return FinalizationResult.empty();
         }).when(manager).finalizeBatch(anyList(), any(), any(), anyInt(), any(), any(UUID.class));
 
         // when

@@ -160,6 +160,23 @@ public class AbstractOutboxRepositoryIntegrationTests {
         assertThat(updated).isEqualTo(2);
     }
 
+    public void updateBatchStatus_whenReturnedToPending_shouldKeepRetryCountAndNextRetryAt() {
+        UUID id = capture(LOCK_TOKEN, 1).iterator().next();
+        Duration untilRetry = Duration.ofMinutes(10);
+        repository.partiallyUpdateBatchByLockToken(
+                List.of(buildEventWithRetry(id, EventStatus.IN_PROCESS, 2, untilRetry)), LOCK_TOKEN
+        );
+
+        repository.updateBatchStatusByLockToken(Set.of(id), LOCK_TOKEN, EventStatus.PENDING);
+
+        assertThat(distance(id, "next_retry_at")).isBetween(untilRetry.minus(SLACK), untilRetry.plus(SLACK));
+        assertThat(repository.findAndLockBatchByStatus(EventStatus.PENDING, 100, EventStatus.PENDING))
+                .filteredOn(event -> event.getId().equals(id))
+                .singleElement()
+                .extracting(OutboxEvent::getRetryCount)
+                .isEqualTo(2);
+    }
+
     public void updateBatchStatus_toProcessed_updatesAll() {
         Set<UUID> ids = capture(LOCK_TOKEN, 2);
 

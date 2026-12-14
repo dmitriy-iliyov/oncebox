@@ -78,6 +78,18 @@ public interface OutboxManager {
     List<OutboxEvent> loadBatch(EventStatus status, int batchSize);
 
     /**
+     * Returns loaded events that were not sent to {@link EventStatus#PENDING}, leaving their retry count and next
+     * retry time as they were.
+     * <p>
+     * Events captured again by another poller since {@code lockToken} was issued are left untouched.
+     *
+     * @param ids       the IDs of the events to release.
+     * @param lockToken the token the events were loaded with.
+     * @throws NullPointerException if {@code lockToken} is null.
+     */
+    void releaseBatch(Set<UUID> ids, UUID lockToken);
+
+    /**
      * Finalizes a batch of events after processing, marking them as processed or updating retry state.
      * <p>
      * Successfully processed events are marked as {@link EventStatus#PROCESSED}.

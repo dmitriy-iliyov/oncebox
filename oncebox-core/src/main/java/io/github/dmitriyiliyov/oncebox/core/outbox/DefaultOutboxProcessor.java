@@ -1,6 +1,5 @@
 package io.github.dmitriyiliyov.oncebox.core.outbox;
 
-import io.github.dmitriyiliyov.oncebox.core.utils.SetUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +25,11 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
     public int process(OutboxPropertiesHolder.EventPropertiesHolder properties) {
         Objects.requireNonNull(properties, "properties cannot be null");
 
+        if (!sender.isAvailable()) {
+            log.debug("Outbox sender is not available, batch is not loaded, eventType={}", properties.getEventType());
+            return 0;
+        }
+
         UUID lockToken = UUID.randomUUID();
         List<OutboxEvent> events = manager.loadBatch(properties.getEventType(), properties.getBatchSize(), lockToken);
 
@@ -38,11 +42,26 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
             return 0;
         }
 
+        if (!sender.isAvailable()) {
+            log.debug(
+                    "Outbox sender became not available, releasing loaded batch, eventType={}, size={}, lockToken={}",
+                    properties.getEventType(), events.size(), lockToken
+            );
+            manager.releaseBatch(
+                    events.stream()
+                            .map(OutboxEvent::getId)
+                            .collect(Collectors.toSet()),
+                    lockToken
+            );
+            return 0;
+        }
+
         SenderResult result = sendEvents(properties, events, lockToken);
 
         boolean interrupted = Thread.interrupted();
+        FinalizationResult finalizationResult;
         try {
-            manager.finalizeBatch(
+            finalizationResult = manager.finalizeBatch(
                     events,
                     result.processedIds(),
                     result.failedIds(),
@@ -62,7 +81,7 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
         log.debug(
                 "Outbox events batch finalized, eventType={}, size={}, processed={}, failed={}, lockToken={}",
                 properties.getEventType(), events.size(),
-                SetUtils.size(result.processedIds()), SetUtils.size(result.failedIds()), lockToken
+                finalizationResult.processed(), finalizationResult.failed(), lockToken
         );
 
         return events.size();

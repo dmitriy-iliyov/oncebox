@@ -22,7 +22,8 @@ public interface OutboxProcessor {
      * @param properties configuration for the event type being processed,
      *                   including batch size, retry limits, and backoff settings.
      * @return           the number of events loaded by this call, whatever their outcome, including events whose
-     *                   outcome was not written because another poller captured them again; 0 if none were due.
+     *                   outcome was not written because another poller captured them again; 0 if none were due, or if
+     *                   the sender was not available and nothing was sent, even when a loaded batch was released.
      * @throws NullPointerException if {@code properties} is null.
      */
     int process(OutboxPropertiesHolder.EventPropertiesHolder properties);

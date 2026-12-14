@@ -9,6 +9,8 @@ import io.github.dmitriyiliyov.oncebox.core.utils.ListUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.connection.ChannelProxy;
+import org.springframework.amqp.rabbit.connection.Connection;
+import org.springframework.amqp.rabbit.connection.ConnectionListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 import java.io.IOException;
@@ -27,11 +29,19 @@ public class RabbitOutboxSender implements OutboxSender {
     private static final boolean MANDATORY = true;
 
     private final RabbitTemplate rabbitTemplate;
+    private final Set<com.rabbitmq.client.Connection> blocked = ConcurrentHashMap.newKeySet();
     private final long emergencyTimeoutMillis;
 
     public RabbitOutboxSender(RabbitTemplate rabbitTemplate, long emergencyTimeoutMillis) {
         this.rabbitTemplate = Objects.requireNonNull(rabbitTemplate, "rabbitTemplate cannot be null");
+        this.rabbitTemplate.getConnectionFactory()
+                .addConnectionListener(new OutboxConnectionListener(blocked));
         this.emergencyTimeoutMillis = emergencyTimeoutMillis;
+    }
+
+    @Override
+    public boolean isAvailable() {
+        return blocked.isEmpty();
     }
 
     @Override
@@ -46,6 +56,7 @@ public class RabbitOutboxSender implements OutboxSender {
         try {
             final AtomicBoolean completed = new AtomicBoolean(false);
             final AtomicBoolean interrupted = new AtomicBoolean(false);
+            final AtomicBoolean blockedWhileSending = new AtomicBoolean(false);
             rabbitTemplate.execute(proxy -> {
                 Channel channel = proxy instanceof ChannelProxy p ? p.getTargetChannel() : proxy;
                 channel.confirmSelect();
@@ -59,8 +70,16 @@ public class RabbitOutboxSender implements OutboxSender {
                 ShutdownListener shutdownListener = new OutboxShutdownListener(events, processedIds, failedIds, latch);
                 channel.addShutdownListener(shutdownListener);
 
+                BlockedListener blockedListener = new OutboxBlockedListener(blockedWhileSending, latch);
+                channel.getConnection().addBlockedListener(blockedListener);
+
                 try {
                     for (OutboxEvent event : events) {
+                        if (blockedWhileSending.get() || !isAvailable()) {
+                            // a connection blocked before the listener was added does not notify it
+                            blockedListener.handleBlocked("connection is already blocked");
+                            break;
+                        }
                         try {
                             AMQP.BasicProperties props = buildProperties(event);
                             deliveryTagToEventId.put(channel.getNextPublishSeqNo(), event.getId());
@@ -87,12 +106,14 @@ public class RabbitOutboxSender implements OutboxSender {
                     channel.removeConfirmListener(confirmListener);
                     channel.removeReturnListener(returnListener);
                     channel.removeShutdownListener(shutdownListener);
+                    channel.getConnection().removeBlockedListener(blockedListener);
                 }
                 return null;
             });
 
-            if (!completed.get()) {
-                handleNotCompleted(exchange, events, processedIds, failedIds, interrupted.get());
+            if (!completed.get() || blockedWhileSending.get()) {
+                handleNotCompleted(exchange, events, processedIds, failedIds,
+                        interrupted.get(), blockedWhileSending.get());
             }
         } catch (Exception e) {
             failedIds.addAll(events.stream().map(OutboxEvent::getId).collect(Collectors.toSet()));
@@ -118,7 +139,7 @@ public class RabbitOutboxSender implements OutboxSender {
 
     private void handleNotCompleted(String exchange, List<OutboxEvent> events,
                                     Set<UUID> processedIds, Set<UUID> failedIds,
-                                    boolean interrupted) {
+                                    boolean interrupted, boolean blocked) {
         int failedBefore = failedIds.size();
         events.stream()
                 .filter(e -> !processedIds.contains(e.getId()) && !failedIds.contains(e.getId()))
@@ -129,11 +150,34 @@ public class RabbitOutboxSender implements OutboxSender {
                     "Waiting for confirms of outbox events batch to exchange={} was interrupted, {} of {} events marked as failed",
                     exchange, marked, events.size()
             );
+        } else if (blocked) {
+            log.warn(
+                    "Connection was blocked by the broker while sending outbox events batch to exchange={}, {} of {} events marked as failed",
+                    exchange, marked, events.size()
+            );
         } else {
             log.error(
                     "Sending outbox events batch to exchange={} was not confirmed within {}ms, {} of {} events marked as failed",
                     exchange, emergencyTimeoutMillis, marked, events.size()
             );
+        }
+    }
+
+    private record OutboxConnectionListener(
+            Set<com.rabbitmq.client.Connection> blocked
+    ) implements ConnectionListener {
+
+        @Override
+        public void onCreate(Connection connection) {
+            com.rabbitmq.client.Connection delegate = connection.getDelegate();
+            if (delegate == null) {
+                return;
+            }
+            delegate.addBlockedListener(
+                    block -> blocked.add(delegate),
+                    () -> blocked.remove(delegate)
+            );
+            delegate.addShutdownListener(signal -> blocked.remove(delegate));
         }
     }
 
@@ -226,5 +270,25 @@ public class RabbitOutboxSender implements OutboxSender {
                     .forEach(failedIds::add);
             while (latch.getCount() > 0) latch.countDown();
         }
+    }
+
+    private record OutboxBlockedListener(
+            AtomicBoolean blockedWhileSending,
+            CountDownLatch latch
+    ) implements BlockedListener {
+
+        private OutboxBlockedListener {
+            Objects.requireNonNull(blockedWhileSending, "blockedWhileSending cannot be null");
+            Objects.requireNonNull(latch, "latch cannot be null");
+        }
+
+        @Override
+        public void handleBlocked(String reason) throws IOException {
+            blockedWhileSending.set(true);
+            while (latch.getCount() > 0) latch.countDown();
+        }
+
+        @Override
+        public void handleUnblocked() throws IOException { }
     }
 }

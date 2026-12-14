@@ -12,6 +12,19 @@ import java.util.List;
 public interface OutboxSender {
 
     /**
+     * Tells whether a batch is worth loading now. While it is {@code false}, events stay {@link EventStatus#PENDING}
+     * and spend no retries.
+     * <p>
+     * Called on every poll, so an implementation answers from the state it already knows, without a call to the
+     * broker. {@code true} does not promise that the next {@link #sendEvents(String, List)} succeeds.
+     *
+     * @return {@code false} if the broker is known not to accept events; {@code true} by default.
+     */
+    default boolean isAvailable() {
+        return true;
+    }
+
+    /**
      * Sends a batch of outbox events to a logical channel.
      * <p>
      * The implementation should handle the actual transmission to the broker.

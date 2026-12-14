@@ -96,6 +96,12 @@ class PostgreSqlOutboxRepositoryIntegrationTests extends BasePostgresSqlIntegrat
     @Test @DisplayName("IT updateBatchStatusByLockToken() to PENDING should update all")
     void updateBatchStatusByLockToken_toPending_updatesAll() { delegate.updateBatchStatus_toPending_updatesAll(); }
 
+    @Test
+    @DisplayName("IT updateBatchStatusByLockToken() when returned to PENDING should keep the retry count and the next retry time")
+    void updateBatchStatusByLockToken_whenReturnedToPending_shouldKeepRetryCountAndNextRetryAt() {
+        delegate.updateBatchStatus_whenReturnedToPending_shouldKeepRetryCountAndNextRetryAt();
+    }
+
     @Test @DisplayName("IT updateBatchStatusByLockToken() to PROCESSED should update all")
     void updateBatchStatusByLockToken_toProcessed_updatesAll() { delegate.updateBatchStatus_toProcessed_updatesAll(); }
 

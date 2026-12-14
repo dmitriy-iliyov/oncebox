@@ -27,6 +27,11 @@ public class CrashAfterSendOutboxSender implements OutboxSender {
     }
 
     @Override
+    public boolean isAvailable() {
+        return delegate.isAvailable();
+    }
+
+    @Override
     public SenderResult sendEvents(String topic, List<OutboxEvent> events) {
         SenderResult result = delegate.sendEvents(topic, events);
         acknowledgedSends.addAndGet(result.processedIds().size());

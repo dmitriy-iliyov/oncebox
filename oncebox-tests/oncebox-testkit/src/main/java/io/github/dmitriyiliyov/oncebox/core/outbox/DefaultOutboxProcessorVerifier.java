@@ -53,6 +53,7 @@ public class DefaultOutboxProcessorVerifier {
         this.idExtractor = Objects.requireNonNull(idExtractor, "idExtractor cannot be null");
         this.idPreparer = Objects.requireNonNull(idPreparer, "idPreparer cannot be null");
         this.mapper = Objects.requireNonNull(mapper, "mapper cannot be null");
+        when(outboxSenderMock.isAvailable()).thenReturn(true);
     }
 
     public void process_nullProperties_throwsNullPointerException() {

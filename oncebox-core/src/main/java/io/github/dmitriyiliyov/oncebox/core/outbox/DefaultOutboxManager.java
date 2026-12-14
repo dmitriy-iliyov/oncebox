@@ -69,6 +69,13 @@ public class DefaultOutboxManager implements OutboxManager {
 
     @Transactional
     @Override
+    public void releaseBatch(Set<UUID> ids, UUID lockToken) {
+        Objects.requireNonNull(lockToken, "lockToken cannot be null");
+        repository.updateBatchStatusByLockToken(ids, lockToken, EventStatus.PENDING);
+    }
+
+    @Transactional
+    @Override
     public FinalizationResult finalizeBatch(List<OutboxEvent> events,
                                             Set<UUID> processedIds,
                                             Set<UUID> failedIds,

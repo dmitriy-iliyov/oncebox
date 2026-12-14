@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.time.*;
 import java.util.*;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -148,6 +149,48 @@ class OutboxPublishingComponentTests {
     }
 
     @Test
+    @DisplayName("CT process() when the sender is not available should spend no retry and send the event once it is available")
+    void process_whenSenderIsNotAvailable_shouldSpendNoRetryAndSendOnceAvailable() {
+        // given
+        publisher.publish(EVENT_TYPE, new OrderCreated("order-1"));
+        OutboxEvent published = repository.onlyEvent();
+        sender.answer(SenderResult::new, RecordingOutboxSender.ALL_PROCESSED);
+        sender.availableWhile(() -> false);
+
+        // when
+        processor.process(eventProperties);
+
+        // then
+        assertThat(sender.sent()).isEmpty();
+        assertWaitsForSendingAs(published);
+
+        sender.availableWhile(() -> true);
+        processor.process(eventProperties);
+        assertThat(repository.onlyEvent().getStatus()).isEqualTo(EventStatus.PROCESSED);
+    }
+
+    @Test
+    @DisplayName("CT process() when the sender becomes unavailable once the event is captured should release it with no retry spent")
+    void process_whenSenderBecomesUnavailableAfterCapture_shouldReleaseEventWithNoRetrySpent() {
+        // given
+        publisher.publish(EVENT_TYPE, new OrderCreated("order-1"));
+        OutboxEvent published = repository.onlyEvent();
+        sender.answer(SenderResult::new, RecordingOutboxSender.ALL_PROCESSED);
+        sender.availableWhile(() -> EventStatus.PENDING.equals(repository.onlyEvent().getStatus()));
+
+        // when
+        processor.process(eventProperties);
+
+        // then
+        assertThat(sender.sent()).isEmpty();
+        assertWaitsForSendingAs(published);
+
+        sender.availableWhile(() -> true);
+        processor.process(eventProperties);
+        assertThat(repository.onlyEvent().getStatus()).isEqualTo(EventStatus.PROCESSED);
+    }
+
+    @Test
     @DisplayName("CT recoverStuckBatch() when an event stayed IN_PROCESS past the limit should return it to PENDING")
     void recoverStuckBatch_whenEventStuckPastLimit_shouldReturnItToPending() {
         // given
@@ -241,6 +284,13 @@ class OutboxPublishingComponentTests {
     }
 
     record OrderCreated(String orderId) {}
+
+    private void assertWaitsForSendingAs(OutboxEvent published) {
+        OutboxEvent event = repository.onlyEvent();
+        assertThat(event.getStatus()).isEqualTo(EventStatus.PENDING);
+        assertThat(event.getRetryCount()).isEqualTo(published.getRetryCount());
+        assertThat(event.getNextRetryAt()).isEqualTo(published.getNextRetryAt());
+    }
 
     private static Set<UUID> ids(List<OutboxEvent> events) {
         return events.stream().map(OutboxEvent::getId).collect(Collectors.toSet());
@@ -455,6 +505,16 @@ class OutboxPublishingComponentTests {
         private final List<OutboxEvent> sent = new ArrayList<>();
         private final List<String> topics = new ArrayList<>();
         private Function<List<OutboxEvent>, SenderResult> behaviour;
+        private BooleanSupplier availability = () -> true;
+
+        void availableWhile(BooleanSupplier condition) {
+            availability = condition;
+        }
+
+        @Override
+        public boolean isAvailable() {
+            return availability.getAsBoolean();
+        }
 
         void answer(BiFunction<Set<UUID>, Set<UUID>, SenderResult> result,
                     Function<List<OutboxEvent>, Stream<OutboxEvent>> accepted) {
