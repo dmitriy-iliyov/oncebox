@@ -18,8 +18,6 @@ import java.util.UUID;
 @ConfigurationProperties(prefix = "oncebox")
 public class OnceboxProperties implements OnceboxPropertiesHolder {
 
-    private static final int DEFAULT_THREAD_POOL_SIZE = Math.min(Runtime.getRuntime().availableProcessors(), 5);
-
     private final UUID workerId = UUID.randomUUID();
     private Integer threadPoolSize;
     @NestedConfigurationProperty
@@ -35,8 +33,6 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
 
     @PostConstruct
     public void applyDefaults() {
-        threadPoolSize = threadPoolSize == null ? DEFAULT_THREAD_POOL_SIZE : threadPoolSize;
-
         if (outbox == null) {
             outbox = new OutboxProperties();
             outbox.setEnabled(false);
@@ -59,6 +55,32 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
             distributedLock = new DistributedLockProperties();
         }
         distributedLock.applyDefaults();
+
+        threadPoolSize = threadPoolSize == null ? resolveDefaultThreadPoolSize() : threadPoolSize;
+    }
+
+    /**
+     * One thread per job, so that a job waiting for the broker or the database does not hold back the others.
+     */
+    private int resolveDefaultThreadPoolSize() {
+        int jobs = 0;
+        if (outbox.isEnabled()) {
+            jobs++;         // stuck recovery
+            jobs += outbox.getEvents().size();
+            if (outbox.isCleanUpEnabled()) {
+                jobs++;
+            }
+            if (outbox.getDlq().isEnabled()) {
+                jobs += 2;  // transfers to and from the DLQ
+                if (outbox.getDlq().getCleanUp().isEnabled()) {
+                    jobs++;
+                }
+            }
+        }
+        if (inbox.isEnabled() && inbox.getCleanUp().isEnabled()) {
+            jobs++;
+        }
+        return Math.max(jobs, 1);
     }
 
     public UUID getWorkerId() {

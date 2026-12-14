@@ -309,15 +309,16 @@ class OnceboxPropertiesUnitTests {
     }
 
     @Test
-    @DisplayName("UT init() when threadPoolSize null should default to available processors capped at 5")
-    void applyDefaults_whenThreadPoolSizeNull_shouldDefaultToProcessorCappedAt5() {
-        OnceboxProperties props = new OnceboxProperties();
-        props.setThreadPoolSize(null);
+    @DisplayName("UT applyDefaults() when outbox and inbox are disabled should default threadPoolSize to 1")
+    void applyDefaults_whenNothingIsScheduled_shouldDefaultThreadPoolSizeToOne() {
+        // given
+        OnceboxProperties tested = new OnceboxProperties();
 
-        props.applyDefaults();
+        // when
+        tested.applyDefaults();
 
-        int expected = Math.min(Runtime.getRuntime().availableProcessors(), 5);
-        assertThat(props.getThreadPoolSize()).isEqualTo(expected);
+        // then
+        assertThat(tested.getThreadPoolSize()).isEqualTo(1);
     }
 
     @Test

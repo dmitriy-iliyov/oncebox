@@ -2,7 +2,7 @@
   "properties": [
     {
       "name": "oncebox.thread-pool-size",
-      "description": "Number of threads running the oncebox schedulers. Defaults to the number of available processors, at most 5."
+      "description": "Number of threads running the oncebox schedulers. Defaults to one thread per scheduler: every event type, stuck recovery, the DLQ transfers and the enabled clean-ups."
     },
     {
       "name": "oncebox.schema.mode",
