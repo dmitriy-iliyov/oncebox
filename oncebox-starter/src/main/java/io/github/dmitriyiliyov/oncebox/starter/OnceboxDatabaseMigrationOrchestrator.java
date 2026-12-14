@@ -46,6 +46,11 @@ public final class OnceboxDatabaseMigrationOrchestrator {
                 && Boolean.TRUE.equals(properties.getOutbox().getCleanUp().isEnabled())) {
             return true;
         }
+        if (isOutboxEnabled(properties) && isDlqEnabled(properties.getOutbox())
+                && properties.getOutbox().getDlq().getCleanUp() != null
+                && Boolean.TRUE.equals(properties.getOutbox().getDlq().getCleanUp().isEnabled())) {
+            return true;
+        }
         return isInboxEnabled(properties) && properties.getInbox().getCleanUp() != null
                 && Boolean.TRUE.equals(properties.getInbox().getCleanUp().isEnabled());
     }

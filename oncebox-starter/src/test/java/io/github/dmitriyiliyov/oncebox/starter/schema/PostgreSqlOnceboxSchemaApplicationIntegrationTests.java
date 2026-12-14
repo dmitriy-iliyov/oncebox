@@ -91,13 +91,30 @@ class PostgreSqlOnceboxSchemaApplicationIntegrationTests {
                 .hasMessageContaining("non-empty schema");
     }
 
-    private ConfigurableApplicationContext start() {
+    @Test
+    @DisplayName("IT startup() when dlq clean-up is the only clean-up should create the jobs table and its job")
+    void startup_whenDlqCleanUpIsTheOnlyCleanUp_shouldCreateJobsTableAndItsJob() {
+        // when
+        // 'dlq.clean-up.enabled' is left out: an enabled dlq is cleaned up by default
+        try (ConfigurableApplicationContext ignored = start(
+                "oncebox.outbox.clean-up.enabled=false",
+                "oncebox.outbox.dlq.enabled=true"
+        )) {
+
+            // then
+            assertThat(database.tableExists("oncebox_jobs")).isTrue();
+            assertThat(database.rowCount("oncebox_jobs")).isEqualTo(1);
+        }
+    }
+
+    private ConfigurableApplicationContext start(String... extraProperties) {
         return new SpringApplicationBuilder(SchemaMigrationTestApplication.class)
                 .web(WebApplicationType.NONE)
-                .properties(Stream.concat(
-                        Stream.of(SchemaDialect.POSTGRESQL.datasourceProperties()),
-                        Stream.of(APPLICATION_PROPERTIES)
-                ).toArray(String[]::new))
+                .properties(Stream.of(
+                        SchemaDialect.POSTGRESQL.datasourceProperties(),
+                        APPLICATION_PROPERTIES,
+                        extraProperties
+                ).flatMap(Stream::of).toArray(String[]::new))
                 .run();
     }
 }

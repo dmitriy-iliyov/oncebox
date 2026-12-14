@@ -145,10 +145,9 @@ class OnceboxDatabaseMigrationOrchestratorUnitTests {
     }
 
     @Test
-    @DisplayName("UT migrate() when only dlq clean-up is enabled should not migrate jobs")
-    void migrate_whenOnlyDlqCleanUpEnabled_shouldNotMigrateJobs() {
+    @DisplayName("UT migrate() when only dlq clean-up is enabled should migrate jobs")
+    void migrate_whenOnlyDlqCleanUpEnabled_shouldMigrateJobs() {
         // given
-        // the dlq clean-up scheduler exists only under 'outbox.clean-up.enabled', so its own flag needs no lock table
         OutboxProperties outbox = outbox(true);
         OutboxProperties.DlqProperties dlq = dlq(true);
         dlq.setCleanUp(cleanUp(true));
@@ -159,7 +158,41 @@ class OnceboxDatabaseMigrationOrchestratorUnitTests {
         OnceboxDatabaseMigrationOrchestrator.migrate(migrator, properties(outbox, null));
 
         // then
+        assertThat(migrator.migrated).containsExactlyInAnyOrder(OUTBOX, DLQ, JOBS);
+    }
+
+    @ParameterizedTest(name = "dlq clean-up enabled = {0}")
+    @NullSource
+    @ValueSource(booleans = false)
+    @DisplayName("UT migrate() when dlq clean-up is not enabled should not migrate jobs")
+    void migrate_whenDlqCleanUpNotEnabled_shouldNotMigrateJobs(Boolean enabled) {
+        // given
+        OutboxProperties outbox = outbox(true);
+        OutboxProperties.DlqProperties dlq = dlq(true);
+        dlq.setCleanUp(cleanUp(enabled));
+        outbox.setDlq(dlq);
+
+        // when
+        OnceboxDatabaseMigrationOrchestrator.migrate(migrator, properties(outbox, null));
+
+        // then
         assertThat(migrator.migrated).containsExactlyInAnyOrder(OUTBOX, DLQ);
+    }
+
+    @Test
+    @DisplayName("UT migrate() when dlq is disabled and its clean-up is enabled should not migrate jobs")
+    void migrate_whenDlqDisabledAndItsCleanUpEnabled_shouldNotMigrateJobs() {
+        // given
+        OutboxProperties outbox = outbox(true);
+        OutboxProperties.DlqProperties dlq = dlq(false);
+        dlq.setCleanUp(cleanUp(true));
+        outbox.setDlq(dlq);
+
+        // when
+        OnceboxDatabaseMigrationOrchestrator.migrate(migrator, properties(outbox, null));
+
+        // then
+        assertThat(migrator.migrated).containsExactly(OUTBOX);
     }
 
     @Test
