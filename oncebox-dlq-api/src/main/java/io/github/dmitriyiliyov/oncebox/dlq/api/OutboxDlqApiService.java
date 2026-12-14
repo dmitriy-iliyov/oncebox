@@ -2,6 +2,7 @@ package io.github.dmitriyiliyov.oncebox.dlq.api;
 
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
+import io.github.dmitriyiliyov.oncebox.dlq.api.exception.InvalidDlqFilterException;
 import io.github.dmitriyiliyov.oncebox.dlq.api.exception.OutboxDlqEventInProcessException;
 import io.github.dmitriyiliyov.oncebox.dlq.api.exception.OutboxDlqEventNotFoundException;
 
@@ -70,7 +71,8 @@ public interface OutboxDlqApiService {
      *
      * @param request the request containing selection criteria and target status.
      * @return        {@link BatchModificationResponse} containing total matched and successfully updated counts.
-     * @throws IllegalArgumentException if neither IDs nor event type are provided.
+     * @throws InvalidDlqFilterException if neither IDs nor event type are provided, or both are, or the target status
+     *                                   is missing.
      */
     BatchModificationResponse updateBatchStatus(BatchUpdateRequest request);
 
@@ -91,7 +93,7 @@ public interface OutboxDlqApiService {
      *
      * @param request the request containing selection criteria.
      * @return        {@link BatchModificationResponse} containing total matched and successfully deleted counts.
-     * @throws IllegalArgumentException if neither IDs nor event type are provided.
+     * @throws InvalidDlqFilterException if neither IDs nor event type are provided, or both are.
      */
     BatchModificationResponse deleteBatch(BatchDeleteRequest request);
 }

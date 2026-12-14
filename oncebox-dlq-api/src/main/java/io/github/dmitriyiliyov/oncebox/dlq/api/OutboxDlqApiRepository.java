@@ -2,6 +2,7 @@ package io.github.dmitriyiliyov.oncebox.dlq.api;
 
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
+import io.github.dmitriyiliyov.oncebox.dlq.api.exception.InvalidDlqFilterException;
 
 import java.util.List;
 import java.util.Optional;
@@ -67,6 +68,7 @@ public interface OutboxDlqApiRepository {
      * @param filter          the filter criteria defining which events to update.
      * @param forbiddenStatus the status that prevents an event from being updated.
      * @return                the number of actually updated events.
+     * @throws InvalidDlqFilterException if the filter has neither an event type nor ids, or has no status.
      */
     int updateBatchStatus(DlqFilter filter, DlqStatus forbiddenStatus);
 
@@ -87,6 +89,7 @@ public interface OutboxDlqApiRepository {
      * @param filter          the filter criteria defining which events to delete.
      * @param forbiddenStatus the status that prevents an event from being deleted.
      * @return                the number of actually deleted events.
+     * @throws InvalidDlqFilterException if the filter has neither an event type nor ids.
      */
     int deleteBatch(DlqFilter filter, DlqStatus forbiddenStatus);
 }

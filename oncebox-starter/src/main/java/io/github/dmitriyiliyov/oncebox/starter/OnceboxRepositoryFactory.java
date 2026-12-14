@@ -7,12 +7,19 @@ import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxRepository;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqRepository;
 
 /**
- * A factory for creating repositories required by the outbox and the inbox.
+ * A factory for creating the repositories and the job commands required by the outbox and the inbox.
  * <p>
- * Implementations provide specific instances of repositories tailored to the database type.
+ * Implementations provide instances tailored to the database type.
  */
 public interface OnceboxRepositoryFactory {
 
+    /**
+     * Creates the command that writes the row of a job to {@code oncebox_jobs}; the command is not run here.
+     *
+     * @param jobName       the unique name of the job.
+     * @param lockDurations the lock durations of the job, in milliseconds.
+     * @return              the created {@link OnceboxJobCreateCommand}.
+     */
     OnceboxJobCreateCommand createOnceboxJobCreateCommand(
             String jobName,
             DistributedLockPropertiesResolver.LockDurations lockDurations

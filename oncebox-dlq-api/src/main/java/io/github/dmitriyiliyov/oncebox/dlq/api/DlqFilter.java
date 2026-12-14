@@ -68,6 +68,12 @@ public class DlqFilter {
             return this;
         }
 
+        /**
+         * Builds the filter. A blank event type and an empty set of ids count as not given.
+         *
+         * @return the filter, possibly without any criteria.
+         * @throws InvalidDlqFilterException if both an event type and ids are given.
+         */
         public DlqFilter build() {
             if (eventType != null && !eventType.isBlank() && !SetUtils.isEmpty(ids)) {
                 throw new InvalidDlqFilterException("Filter cannot have both eventType and ids");

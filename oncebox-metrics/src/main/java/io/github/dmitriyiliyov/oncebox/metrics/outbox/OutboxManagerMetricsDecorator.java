@@ -14,8 +14,8 @@ import java.util.stream.Collectors;
  * Counts outbox events by type and by action while delegating to an {@link OutboxManager}.
  * <p>
  * {@code outbox_events_rate_total{status=processed}} grows by the number of events {@code finalizeBatch} actually
- * marked as processed, as {@link FinalizationResult} reports it. The delegate commits before returning, so the
- * counter is incremented after the commit.
+ * marked as processed, as {@link FinalizationResult} reports it. It is incremented as soon as the
+ * delegate returns, which is after the commit unless the caller holds a transaction of its own.
  * <p>
  * {@code success_moved_to_dlq} grows only once the transaction that moved the events to the DLQ commits; outside a
  * transaction it grows at once.
@@ -100,7 +100,7 @@ public class OutboxManagerMetricsDecorator implements OutboxManager {
             if (eventType != null) {
                 counters.get(eventType)
                         .get(EventStatus.PROCESSED)
-                        .increment(result.markAsProcessed());
+                        .increment(result.processed());
             }
         }
 
