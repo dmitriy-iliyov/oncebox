@@ -585,7 +585,7 @@ class OnceboxPropertiesUnitTests {
 
         assertThatThrownBy(properties::applyDefaults)
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("'lock-at-least-for' cannot be null");
+                .hasMessage("'distributed-lock.lock-at-least-for' cannot be null");
     }
 
     @Test
@@ -596,7 +596,7 @@ class OnceboxPropertiesUnitTests {
 
         assertThatThrownBy(properties::applyDefaults)
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("'lock-at-most-for' cannot be null");
+                .hasMessage("'distributed-lock.lock-at-most-for' cannot be null");
     }
 
     @Test

@@ -133,8 +133,8 @@ class OutboxKafkaAutoConfigurationUnitTests {
         // when / then
         assertThatThrownBy(() -> tested.kafkaOutboxSender(context, List.of()))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot create OutboxSender: found more than one KafkaTemplate bean")
-                .hasMessageContaining("'sender.bean-name'");
+                .hasMessage("Cannot create OutboxSender: found more than one KafkaTemplate bean: [bean1, bean2]. " +
+                        "Please set 'sender.bean-name' to the one the outbox should send through");
     }
 
     @Test

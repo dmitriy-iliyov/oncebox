@@ -70,7 +70,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 cleanUp = new OnceboxProperties.CleanUpProperties();
                 cleanUp.setEnabled(true);
             }
-            cleanUp.applyDefaults();
+            cleanUp.applyDefaults("outbox.clean-up");
             if (!cleanUp.isEnabled()) {
                 log.warn("Outbox is configured with 'clean-up.enabled=false', processed outbox storage will not be cleaned automatically");
             }
@@ -100,7 +100,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
 
             cleanUp = new OnceboxProperties.CleanUpProperties();
             cleanUp.setEnabled(false);
-            cleanUp.applyDefaults();
+            cleanUp.applyDefaults("outbox.clean-up");
 
             dlq = new DlqProperties();
             dlq.setEnabled(false);
@@ -381,19 +381,19 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 throw new IllegalArgumentException("'events' key cannot be blank");
             }
             if (topic == null) {
-                throw new IllegalArgumentException("'topic' cannot be null");
+                throw new IllegalArgumentException("'events.%s.topic' cannot be null".formatted(eventType));
             }
             if (topic.isBlank()) {
-                throw new IllegalArgumentException("'topic' cannot be blank");
+                throw new IllegalArgumentException("'events.%s.topic' cannot be blank".formatted(eventType));
             }
             if (batchSize != null && batchSize <= 0) {
                 throw new IllegalArgumentException("'events.%s.batch-size' cannot be negative or 0".formatted(eventType));
             }
             batchSize = batchSize == null ? defaults.getBatchSize() : batchSize;
             polling = polling == null ? defaults.getPolling() : polling;
-            polling.applyDefaults(defaults.getPoolingDefaults());
+            polling.applyDefaults(defaults.getPollingDefaults(), "events.%s.polling".formatted(eventType));
             if (maxRetries != null && maxRetries < 0) {
-                throw new IllegalArgumentException("'max-retries' cannot be negative");
+                throw new IllegalArgumentException("'events.%s.max-retries' cannot be negative".formatted(eventType));
             }
             maxRetries = maxRetries == null ? defaults.getMaxRetries() : maxRetries;
             if (backoff == null) {
@@ -524,7 +524,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
         public static final class Defaults {
 
             private static final int DEFAULT_BATCH_SIZE = 200;
-            private static final OnceboxProperties.PollingProperties.Defaults POOLING_DEFAULTS = OnceboxProperties.PollingProperties.Defaults.ofAdaptive(
+            private static final OnceboxProperties.PollingProperties.Defaults POLLING_DEFAULTS = OnceboxProperties.PollingProperties.Defaults.ofAdaptive(
                     PollingType.ADAPTIVE,
                     Duration.ofMinutes(5),
                     Duration.ofMillis(250),
@@ -556,7 +556,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 }
                 batchSize = batchSize == null ? DEFAULT_BATCH_SIZE : batchSize;
                 polling = polling == null ? new OnceboxProperties.PollingProperties() : polling;
-                polling.applyDefaults(POOLING_DEFAULTS);
+                polling.applyDefaults(POLLING_DEFAULTS, "defaults.polling");
                 maxRetries = maxRetries == null || maxRetries < 0 ? DEFAULT_MAX_RETRY : maxRetries;
                 backoff = backoff == null ? new BackoffProperties() : backoff;
                 backoff.applyDefaults(BACKOFF_DEFAULTS);
@@ -574,7 +574,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 return polling;
             }
 
-            public OnceboxProperties.PollingProperties.Defaults getPoolingDefaults() {
+            public OnceboxProperties.PollingProperties.Defaults getPollingDefaults() {
                 return OnceboxProperties.PollingProperties.Defaults.ofPollingProperties(polling);
             }
 
@@ -644,7 +644,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
             batchSize = batchSize == null ? DEFAULT_BATCH_SIZE : batchSize;
             maxBatchProcessingTime = maxBatchProcessingTime == null ? DEFAULT_MAX_BATCH_PROCESSING_TIME : maxBatchProcessingTime;
             polling = polling == null ? new OnceboxProperties.PollingProperties() : polling;
-            polling.applyDefaults(POLLING_DEFAULTS);
+            polling.applyDefaults(POLLING_DEFAULTS, "stuck-recovery.polling");
         }
 
         @Override
@@ -741,7 +741,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 }
                 batchSize = batchSize == null ? DEFAULTS.batchSize() : batchSize;
                 polling = polling == null ? new OnceboxProperties.PollingProperties() : polling;
-                polling.applyDefaults(DEFAULTS.pollingDefaults());
+                polling.applyDefaults(DEFAULTS.pollingDefaults(), "dlq.polling");
 
                 Defaults currentDefaults = new Defaults(
                         batchSize,
@@ -757,7 +757,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                     cleanUp = new OnceboxProperties.CleanUpProperties();
                     cleanUp.setEnabled(true);
                 }
-                cleanUp.applyDefaults();
+                cleanUp.applyDefaults("dlq.clean-up");
             } else {
                 enabled = false;
                 transferTo = new TransferProperties();
@@ -765,7 +765,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
 
                 cleanUp = new OnceboxProperties.CleanUpProperties();
                 cleanUp.setEnabled(false);
-                cleanUp.applyDefaults();
+                cleanUp.applyDefaults("dlq.clean-up");
             }
         }
 
@@ -846,7 +846,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 }
                 batchSize = batchSize == null ? defaults.batchSize() : batchSize;
                 polling = polling == null ? new OnceboxProperties.PollingProperties() : polling;
-                polling.applyDefaults(defaults.pollingDefaults());
+                polling.applyDefaults(defaults.pollingDefaults(), "%s.polling".formatted(section));
             }
 
             @Override

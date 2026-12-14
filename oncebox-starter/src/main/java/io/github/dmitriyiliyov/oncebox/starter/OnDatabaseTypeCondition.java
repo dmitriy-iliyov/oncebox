@@ -35,9 +35,9 @@ public class OnDatabaseTypeCondition extends SpringBootCondition {
                     return ConditionOutcome.match();
                 }
             }
-            return ConditionOutcome.noMatch("databaseType from annotation not matched with databaseDriver from context");
+            return ConditionOutcome.noMatch("databaseType from annotation does not match databaseDriver from context");
         } else {
-            throw new IllegalStateException("annotation hasn't any attributes");
+            throw new IllegalStateException("ConditionalOnDatabaseType annotation has no attributes");
         }
     }
 }

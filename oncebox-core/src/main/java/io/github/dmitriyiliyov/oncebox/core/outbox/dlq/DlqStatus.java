@@ -35,7 +35,7 @@ public enum DlqStatus {
         try {
             return valueOf(value.toUpperCase());
         } catch (Exception e) {
-            throw new IllegalArgumentException("Unknown DlqStatus %s".formatted(value));
+            throw new IllegalArgumentException("Unknown DlqStatus: %s".formatted(value));
         }
     }
 }

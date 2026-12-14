@@ -42,7 +42,7 @@ public class OutboxPollingSchedulerRegistrar implements ImportBeanDefinitionRegi
         OutboxProperties properties = binder.bind(
                 "oncebox",
                 Bindable.of(OnceboxProperties.class)
-                ).orElseThrow(() -> new IllegalStateException("oncebox properties not specified"))
+                ).orElseThrow(() -> new IllegalStateException("'oncebox' properties are not specified"))
                 .getOutbox();
         properties.applyDefaults();
 

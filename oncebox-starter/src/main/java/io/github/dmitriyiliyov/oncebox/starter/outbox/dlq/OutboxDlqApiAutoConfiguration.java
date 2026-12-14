@@ -38,7 +38,7 @@ public class OutboxDlqApiAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public OutboxDlqController outboxDlqController(OutboxDlqApiService service) {
-        log.warn("Outbox DLQ API is exposed at '/api/outbox-dlq/events' path should be secured");
+        log.warn("Outbox DLQ API is exposed at '/api/outbox-dlq/events', the path should be secured");
         return new OutboxDlqController(service);
     }
 

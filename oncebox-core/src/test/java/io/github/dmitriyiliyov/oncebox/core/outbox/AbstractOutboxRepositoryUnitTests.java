@@ -191,7 +191,7 @@ class AbstractOutboxRepositoryUnitTests {
         // when / then
         assertThatThrownBy(() -> tested.updateBatchStatusByLockToken(Set.of(EVENT_ID), LOCK_TOKEN, EventStatus.FAILED))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Use partiallyUpdateBatchByLockToken() for update FAILED batch");
+                .hasMessage("Use partiallyUpdateBatchByLockToken() to update a FAILED batch");
         verifyNoInteractions(jdbcTemplate);
     }
 

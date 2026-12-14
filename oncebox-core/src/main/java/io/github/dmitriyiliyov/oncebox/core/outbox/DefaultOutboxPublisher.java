@@ -41,10 +41,10 @@ public class DefaultOutboxPublisher implements OutboxPublisher {
     private void validateEventType(String eventType) {
         Objects.requireNonNull(eventType, "eventType cannot be null");
         if (eventType.isBlank()) {
-            throw new IllegalArgumentException("eventType cannot be empty");
+            throw new IllegalArgumentException("eventType cannot be blank");
         }
         if (!properties.existEventType(eventType)) {
-            throw new IllegalArgumentException("Non existed eventType");
+            throw new IllegalArgumentException("No event type '%s' in 'outbox.events'".formatted(eventType));
         }
     }
 }

@@ -41,7 +41,7 @@ public final class OutboxPollingScheduler implements OnceboxScheduler {
                 log.debug("Start processing outbox events, eventType={}", properties.getEventType());
                 processedCount = processor.process(properties);
             } catch (Exception e) {
-                log.error("Error process outbox events, eventType={}", properties.getEventType(), e);
+                log.error("Error processing outbox events, eventType={}", properties.getEventType(), e);
                 throw e;
             }
             return processedCount == batchSize;

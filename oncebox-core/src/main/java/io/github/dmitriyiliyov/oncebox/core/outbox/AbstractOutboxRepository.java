@@ -101,7 +101,7 @@ public abstract class AbstractOutboxRepository implements OutboxRepository {
     public int updateBatchStatusByLockToken(Set<UUID> ids, UUID lockToken, EventStatus newStatus) {
         if (!RepositoryUtils.isIdsValid(ids)) return 0;
         if (EventStatus.FAILED.equals(newStatus)) {
-            throw new IllegalArgumentException("Use partiallyUpdateBatchByLockToken() for update FAILED batch");
+            throw new IllegalArgumentException("Use partiallyUpdateBatchByLockToken() to update a FAILED batch");
         }
         return jdbcTemplate.update(
                 updateBatchStatusByLockTokenSql(ids),

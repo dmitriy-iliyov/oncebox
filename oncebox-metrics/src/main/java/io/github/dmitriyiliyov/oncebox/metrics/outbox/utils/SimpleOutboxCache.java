@@ -19,7 +19,7 @@ public final class SimpleOutboxCache<S extends Enum<S>> implements OutboxCache<S
     public SimpleOutboxCache(long ... ttlsMillis) {
         Objects.requireNonNull(ttlsMillis, "ttlsMillis cannot be null");
         if (ttlsMillis.length != 3) {
-            throw new IllegalArgumentException("Ttls should contain three values");
+            throw new IllegalArgumentException("ttlsMillis must contain three values");
         }
         this.currentTotalCount = new CachedCount(Duration.ofMillis(ttlsMillis[0]));
         this.countByStatusTtl = Duration.ofMillis(ttlsMillis[1]);

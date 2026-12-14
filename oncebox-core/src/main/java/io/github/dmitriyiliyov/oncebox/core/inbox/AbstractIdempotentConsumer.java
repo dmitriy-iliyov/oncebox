@@ -97,7 +97,7 @@ public abstract class AbstractIdempotentConsumer implements IdempotentConsumer {
     @Override
     public <T> void consume(List<T> messages, EventIdExtractor<T> idExtractor, Consumer<List<T>> operation) {
         if (ListUtils.isEmpty(messages)) {
-            log.warn("Provided messages set is null or empty");
+            log.warn("Provided messages list is null or empty");
             return;
         }
         Objects.requireNonNull(idExtractor, "idExtractor cannot be null");

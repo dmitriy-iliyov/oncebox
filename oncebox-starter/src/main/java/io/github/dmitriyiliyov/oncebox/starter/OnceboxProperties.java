@@ -156,15 +156,22 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
         private PollingProperties polling;
 
         public void applyDefaults() {
+            applyDefaults("clean-up");
+        }
+
+        /**
+         * @param section the path of this block in the configuration, which messages about its properties start with.
+         */
+        public void applyDefaults(String section) {
             if (enabled == null || enabled) {
                 enabled = true;
                 if (batchSize != null && batchSize <= 0) {
-                    throw new IllegalArgumentException("'clean-up.batch-size' cannot be negative or 0");
+                    throw new IllegalArgumentException("'%s.batch-size' cannot be negative or 0".formatted(section));
                 }
                 batchSize = batchSize == null ? DEFAULT_BATCH_SIZE : batchSize;
                 ttl = ttl == null ? DEFAULT_TTL : ttl;
                 polling = polling == null ? new PollingProperties() : polling;
-                polling.applyDefaults(POLLING_DEFAULTS);
+                polling.applyDefaults(POLLING_DEFAULTS, "%s.polling".formatted(section));
             } else {
                 enabled = false;
                 batchSize = 0;
@@ -423,6 +430,15 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
         private Double multiplier;
 
         public void applyDefaults(Defaults defaults) {
+            applyDefaults(defaults, null);
+        }
+
+        /**
+         * @param defaults the values taken for the properties that are not set.
+         * @param section  the path of this block in the configuration, which messages about its properties start with;
+         *                 {@code null} to name a property alone.
+         */
+        public void applyDefaults(Defaults defaults, String section) {
             type = type == null ? defaults.type() : type;
             initialDelay = initialDelay == null ? defaults.initialDelay() : initialDelay;
             // Delays are inherited only from defaults of the same type: the others are placeholders, not settings
@@ -441,47 +457,56 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
                     fixedDelay = Duration.ZERO;
                 }
             }
-            validate();
+            validate(section);
         }
 
         public void validate() {
+            validate(null);
+        }
+
+        private void validate(String section) {
             Objects.requireNonNull(type, "type cannot be null");
             switch (type) {
-                case FIXED -> validateFixed(initialDelay, fixedDelay);
-                case ADAPTIVE -> validateAdaptive(initialDelay, minFixedDelay, maxFixedDelay, multiplier);
+                case FIXED -> validateFixed(initialDelay, fixedDelay, section);
+                case ADAPTIVE -> validateAdaptive(initialDelay, minFixedDelay, maxFixedDelay, multiplier, section);
             }
         }
 
-        private static void validateFixed(Duration initialDelay, Duration fixedDelay) {
-            validateInitialDelay(initialDelay);
-            Objects.requireNonNull(fixedDelay, "'fixed-delay' cannot be null");
+        private static void validateFixed(Duration initialDelay, Duration fixedDelay, String section) {
+            validateInitialDelay(initialDelay, section);
+            Objects.requireNonNull(fixedDelay, "%s cannot be null".formatted(key(section, "fixed-delay")));
             if (fixedDelay.isNegative() || fixedDelay.isZero()) {
-                throw new IllegalArgumentException("'fixed-delay' cannot be negative or 0");
+                throw new IllegalArgumentException("%s cannot be negative or 0".formatted(key(section, "fixed-delay")));
             }
         }
 
         private static void validateAdaptive(Duration initialDelay, Duration minFixedDelay, Duration maxFixedDelay,
-                                             Double multiplier) {
-            validateInitialDelay(initialDelay);
-            Objects.requireNonNull(minFixedDelay, "'min-fixed-delay' cannot be null");
-            Objects.requireNonNull(maxFixedDelay, "'max-fixed-delay' cannot be null");
+                                             Double multiplier, String section) {
+            validateInitialDelay(initialDelay, section);
+            Objects.requireNonNull(minFixedDelay, "%s cannot be null".formatted(key(section, "min-fixed-delay")));
+            Objects.requireNonNull(maxFixedDelay, "%s cannot be null".formatted(key(section, "max-fixed-delay")));
             if (minFixedDelay.isNegative() || minFixedDelay.isZero()) {
-                throw new IllegalArgumentException("'min-fixed-delay' cannot be negative or 0");
+                throw new IllegalArgumentException("%s cannot be negative or 0".formatted(key(section, "min-fixed-delay")));
             }
             if (minFixedDelay.compareTo(maxFixedDelay) > 0) {
-                throw new IllegalArgumentException("'min-fixed-delay' cannot be greater than 'max-fixed-delay'");
+                throw new IllegalArgumentException("%s cannot be greater than %s"
+                        .formatted(key(section, "min-fixed-delay"), key(section, "max-fixed-delay")));
             }
-            Objects.requireNonNull(multiplier, "'multiplier' cannot be null");
+            Objects.requireNonNull(multiplier, "%s cannot be null".formatted(key(section, "multiplier")));
             if (!(multiplier > 1)) {
-                throw new IllegalArgumentException("'multiplier' must be greater than 1");
+                throw new IllegalArgumentException("%s must be greater than 1".formatted(key(section, "multiplier")));
             }
         }
 
-        private static void validateInitialDelay(Duration initialDelay) {
-            Objects.requireNonNull(initialDelay, "'initial-delay' cannot be null");
+        private static void validateInitialDelay(Duration initialDelay, String section) {
+            Objects.requireNonNull(initialDelay, "%s cannot be null".formatted(key(section, "initial-delay")));
             if (initialDelay.isNegative()) {
-                throw new IllegalArgumentException("'initial-delay' cannot be negative");
+                throw new IllegalArgumentException("%s cannot be negative".formatted(key(section, "initial-delay")));
             }
+        }
+
+        private static String key(String section, String name) {
+            return section == null ? "'%s'".formatted(name) : "'%s.%s'".formatted(section, name);
         }
 
         public PollingType getType() {
@@ -574,12 +599,12 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
             private static void validateForAdaptive(PollingType type, Duration initialDelay, Duration minFixedDelay,
                                                     Duration maxFixedDelay, Double multiplier) {
                 Objects.requireNonNull(type, "type cannot be null");
-                validateAdaptive(initialDelay, minFixedDelay, maxFixedDelay, multiplier);
+                validateAdaptive(initialDelay, minFixedDelay, maxFixedDelay, multiplier, null);
             }
 
             private static void validateForFixed(PollingType type, Duration initialDelay, Duration fixedDelay) {
                 Objects.requireNonNull(type, "type cannot be null");
-                validateFixed(initialDelay, fixedDelay);
+                validateFixed(initialDelay, fixedDelay, null);
             }
 
             public static Defaults ofAdaptive(PollingType type, Duration initialDelay, Duration minFixedDelay,
@@ -629,8 +654,8 @@ public class OnceboxProperties implements OnceboxPropertiesHolder {
         private Boolean resolveByPollingProperties = true;
 
         public void applyDefaults() {
-            Objects.requireNonNull(lockAtLeastFor, "'lock-at-least-for' cannot be null");
-            Objects.requireNonNull(lockAtMostFor, "'lock-at-most-for' cannot be null");
+            Objects.requireNonNull(lockAtLeastFor, "'distributed-lock.lock-at-least-for' cannot be null");
+            Objects.requireNonNull(lockAtMostFor, "'distributed-lock.lock-at-most-for' cannot be null");
             if (resolveByPollingProperties) {
                 lockAtLeastFor = Duration.ZERO;
                 lockAtMostFor = Duration.ZERO;

@@ -20,6 +20,6 @@ public class MetricsPostApplicationReadyOnceboxInitializer implements PostApplic
     @Override
     public void init() {
         metrics.values().forEach(OutboxMetrics::register);
-        log.debug("Oncebox successfully initialized with metrics observers {}", metrics.keySet());
+        log.debug("oncebox successfully initialized with metrics observers {}", metrics.keySet());
     }
 }

@@ -58,20 +58,19 @@ public class OutboxKafkaAutoConfiguration {
                 throw new IllegalStateException("Cannot create OutboxSender: no KafkaTemplate bean found");
             }
             if (beanNames.length > 1) {
-                throw new IllegalStateException(
-                        "Cannot create OutboxSender: found more than one KafkaTemplate bean: " +
-                                Arrays.toString(beanNames) +
-                                ". Please define a KafkaTemplate<String, String> bean with this name, " +
-                                "or configure 'sender.bean-name'"
+                throw new IllegalStateException("""
+                        Cannot create OutboxSender: found more than one KafkaTemplate bean: %s. \
+                        Please set 'sender.bean-name' to the one the outbox should send through"""
+                        .formatted(Arrays.toString(beanNames))
                 );
             }
             beanName = beanNames[0];
         }
         if (!context.containsBean(beanName)) {
-            throw new IllegalArgumentException(
-                    "Cannot create OutboxSender: KafkaTemplate bean '" + beanName + "' not found. " +
-                            "Please define a KafkaTemplate<String, String> bean with this name, " +
-                            "or configure 'sender.bean-name'"
+            throw new IllegalArgumentException("""
+                    Cannot create OutboxSender: KafkaTemplate bean '%s' not found. \
+                    Please define a KafkaTemplate<String, String> bean with this name, or configure 'sender.bean-name'"""
+                    .formatted(beanName)
             );
         }
         senderProperties.setBeanName(beanName);
@@ -91,8 +90,8 @@ public class OutboxKafkaAutoConfiguration {
                 throw new IllegalStateException("""
                         KafkaTemplate bean '%s' is transactional ('spring.kafka.producer.transaction-id-prefix' is set): outbox sends outside \
                         a Kafka transaction, so every send would fail and every event would end up in the DLQ. \
-                        Point 'sender.bean-name' to a separate non-transactional KafkaTemplate for the outbox.\
-                        """.formatted(beanName)
+                        Point 'sender.bean-name' to a separate non-transactional KafkaTemplate for the outbox."""
+                        .formatted(beanName)
                 );
             }
         };
@@ -135,8 +134,8 @@ public class OutboxKafkaAutoConfiguration {
                 KafkaTemplate bean '%s' uses value serializer '%s': outbox payloads are already JSON strings and must \
                 be sent as is, any other serializer encodes them again and consumers cannot read them. \
                 Set 'spring.kafka.producer.value-serializer=org.apache.kafka.common.serialization.StringSerializer', \
-                or point 'sender.bean-name' to a separate KafkaTemplate<String, String> for the outbox.\
-                """.formatted(beanName, serializer instanceof Class<?> c ? c.getName() : serializer);
+                or point 'sender.bean-name' to a separate KafkaTemplate<String, String> for the outbox."""
+                .formatted(beanName, serializer instanceof Class<?> c ? c.getName() : serializer);
     }
 
     @Bean

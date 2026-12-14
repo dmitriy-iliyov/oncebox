@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class PollingTypeUnitTests {
 
-    private static final String INVALID_INPUT_MESSAGE = "PoolingType is null, empty or blank";
+    private static final String INVALID_INPUT_MESSAGE = "PollingType is null or blank";
 
     @Test
     @DisplayName("UT from(), should throws when value is null")
@@ -56,7 +56,7 @@ public class PollingTypeUnitTests {
     public void from_whenValueIsUnsupported_shouldThrows() {
         // given
         String value = "RANDOM_TYPE";
-        String expectedMessage = "Unsupported pooling type 'RANDOM_TYPE'";
+        String expectedMessage = "Unsupported polling type 'RANDOM_TYPE'";
 
         // when
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> PollingType.from(value));

@@ -45,7 +45,7 @@ public final class OutboxRecoveryScheduler implements OnceboxScheduler {
                 log.debug("Start recovering stuck outbox events");
                 recoveredCount = manager.recoverStuckBatch(properties.getMaxBatchProcessingTime(), batchSize);
             } catch (Exception e) {
-                log.error("Error process recover stuck outbox events", e);
+                log.error("Error recovering stuck outbox events", e);
                 throw e;
             }
             return recoveredCount == batchSize;

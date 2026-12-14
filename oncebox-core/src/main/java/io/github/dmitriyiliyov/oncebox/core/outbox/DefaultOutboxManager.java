@@ -123,9 +123,9 @@ public class DefaultOutboxManager implements OutboxManager {
 
         if (updated < expected) {
             log.warn("""
-                    Outcome of %d of %d events not written, they were captured again by another poller \
-                    after this batch outlived stuck recovery; lockToken=%s"""
-                    .formatted(expected - updated, expected, lockToken)
+                    Outcome of {} of {} events not written, they were captured again by another poller \
+                    after this batch outlived stuck recovery; lockToken={}""",
+                    expected - updated, expected, lockToken
             );
         }
         return new FinalizationResult(processed, failed);

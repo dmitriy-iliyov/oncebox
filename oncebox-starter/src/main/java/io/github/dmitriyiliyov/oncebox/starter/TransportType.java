@@ -18,7 +18,7 @@ public enum TransportType {
         try {
             return valueOf(value.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Unknown TransportType: " + value);
+            throw new IllegalArgumentException("Unknown TransportType: %s".formatted(value));
         }
     }
 }

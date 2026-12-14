@@ -152,7 +152,7 @@ public abstract class AbstractOutboxDlqApiRepository implements OutboxDlqApiRepo
         } else if (filter.hasIds()) {
             Set<UUID> ids = filter.getIds();
             if (!RepositoryUtils.isIdsValid(ids)) {
-                throw new InvalidDlqFilterException("Passed ids is null or empty");
+                throw new InvalidDlqFilterException("ids cannot be null or empty");
             }
             sqlBuilder.append(" AND id IN (%s)".formatted(RepositoryUtils.generateIdsPlaceholders(ids)));
             for (UUID id : ids) {

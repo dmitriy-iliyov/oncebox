@@ -15,7 +15,7 @@ public class LogOutboxDlqHandler implements OutboxDlqHandler {
     @Override
     public void handle(List<OutboxEvent> events) {
         if (ListUtils.isEmpty(events)) {
-            log.warn("DLQ handler invoked with empty event list.");
+            log.warn("DLQ handler invoked with empty event list");
             return;
         }
         String ids = events.stream()

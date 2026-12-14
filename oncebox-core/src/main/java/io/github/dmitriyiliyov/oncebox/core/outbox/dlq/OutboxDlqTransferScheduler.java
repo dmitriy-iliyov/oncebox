@@ -27,12 +27,12 @@ public final class OutboxDlqTransferScheduler implements OnceboxScheduler {
     private final LogMessage logMessage;
 
     public OutboxDlqTransferScheduler(OutboxPropertiesHolder.DlqPropertiesHolder.TransferPropertiesHolder properties,
-                                      OnceboxScheduleStrategy strategy,
+                                      OnceboxScheduleStrategy scheduleStrategy,
                                       Function<Integer, Integer> transferApplier,
                                       ContinuableTaskDecorator taskDecorator,
                                       LogMessage logMessage) {
         this.properties = Objects.requireNonNull(properties, "properties cannot be null");
-        this.scheduleStrategy = Objects.requireNonNull(strategy, "scheduleStrategy cannot be null");
+        this.scheduleStrategy = Objects.requireNonNull(scheduleStrategy, "scheduleStrategy cannot be null");
         this.transferApplier = Objects.requireNonNull(transferApplier, "transferApplier cannot be null");
         this.taskDecorator = Objects.requireNonNull(taskDecorator, "taskDecorator cannot be null");
         this.logMessage = Objects.requireNonNull(logMessage, "logMessage cannot be null");

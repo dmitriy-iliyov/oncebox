@@ -34,7 +34,7 @@ public class InboxProperties {
                 cleanUp = new OnceboxProperties.CleanUpProperties();
                 cleanUp.setEnabled(true);
             }
-            cleanUp.applyDefaults();
+            cleanUp.applyDefaults("inbox.clean-up");
             if (!cleanUp.isEnabled()) {
                 log.warn("Inbox is configured with 'clean-up.enabled=false', inbox storage will not be cleaned automatically");
             }
@@ -63,7 +63,7 @@ public class InboxProperties {
 
             cleanUp = new OnceboxProperties.CleanUpProperties();
             cleanUp.setEnabled(false);
-            cleanUp.applyDefaults();
+            cleanUp.applyDefaults("inbox.clean-up");
 
             cache = new CacheProperties();
             cache.setEnabled(false);

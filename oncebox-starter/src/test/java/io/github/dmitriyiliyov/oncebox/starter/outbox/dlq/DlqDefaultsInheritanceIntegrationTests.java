@@ -224,7 +224,7 @@ public class DlqDefaultsInheritanceIntegrationTests {
                 .run(context -> {
                     assertThat(context).hasFailed();
                     assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
-                            .hasMessage("'fixed-delay' cannot be null");
+                            .hasMessage("'dlq.transfer-to.polling.fixed-delay' cannot be null");
                 });
     }
 

@@ -112,8 +112,8 @@ class OutboxPropertiesDefaultsUnitTests {
         }
 
         @Test
-        @DisplayName("UT getPoolingDefaults() should correctly extract defaults from current pollingDefaults properties")
-        void getPoolingDefaults_shouldExtractCorrectly() {
+        @DisplayName("UT getPollingDefaults() should correctly extract defaults from current pollingDefaults properties")
+        void getPollingDefaults_shouldExtractCorrectly() {
             // given
             OutboxProperties.EventProperties.Defaults defaults = new OutboxProperties.EventProperties.Defaults();
             OnceboxProperties.PollingProperties customPolling = new OnceboxProperties.PollingProperties();
@@ -126,7 +126,7 @@ class OutboxPropertiesDefaultsUnitTests {
             defaults.setPolling(customPolling);
 
             // when
-            OnceboxProperties.PollingProperties.Defaults extracted = defaults.getPoolingDefaults();
+            OnceboxProperties.PollingProperties.Defaults extracted = defaults.getPollingDefaults();
 
             // then
             assertAll(
@@ -193,12 +193,12 @@ class OutboxPropertiesDefaultsUnitTests {
             event.setTopic(null);
             assertThatThrownBy(() -> event.applyDefaults(configuredDefaults))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("'topic' cannot be null");
+                    .hasMessageContaining("'events.valid-event.topic' cannot be null");
 
             event.setTopic("   ");
             assertThatThrownBy(() -> event.applyDefaults(configuredDefaults))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("'topic' cannot be blank");
+                    .hasMessageContaining("'events.valid-event.topic' cannot be blank");
         }
 
         @Test

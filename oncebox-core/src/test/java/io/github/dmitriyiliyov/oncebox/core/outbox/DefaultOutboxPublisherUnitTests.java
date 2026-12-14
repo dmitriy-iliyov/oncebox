@@ -86,7 +86,8 @@ class DefaultOutboxPublisherUnitTests {
     void publish_single_whenEventTypeBlank_shouldThrow() {
         // when
         assertThatThrownBy(() -> tested.publish("  ", event))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("eventType cannot be blank");
 
         // then
         verifyNoInteractions(manager, serializer);
@@ -100,7 +101,8 @@ class DefaultOutboxPublisherUnitTests {
 
         // then
         assertThatThrownBy(() -> tested.publish(eventType, event))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No event type '%s' in 'outbox.events'".formatted(eventType));
         verify(properties).existEventType(eventType);
         verifyNoInteractions(manager, serializer);
     }
@@ -167,7 +169,8 @@ class DefaultOutboxPublisherUnitTests {
 
         // then
         assertThatThrownBy(() -> tested.publish(eventType, List.of(event)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No event type '%s' in 'outbox.events'".formatted(eventType));
         verify(properties).existEventType(eventType);
         verifyNoInteractions(manager, serializer);
     }
@@ -177,7 +180,8 @@ class DefaultOutboxPublisherUnitTests {
     void publish_batch_whenBlankEventType_shouldThrow() {
         // when
         assertThatThrownBy(() -> tested.publish(" ", List.of(event)))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("eventType cannot be blank");
 
         // then
         verifyNoInteractions(manager, serializer);

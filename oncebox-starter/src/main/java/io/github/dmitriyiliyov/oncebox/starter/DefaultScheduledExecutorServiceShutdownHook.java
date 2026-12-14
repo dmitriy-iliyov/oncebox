@@ -34,7 +34,7 @@ public class DefaultScheduledExecutorServiceShutdownHook implements ScheduledExe
         } catch (InterruptedException e) {
             shutdownTarget.shutdownNow();
             awaitForcedTermination();
-            log.error("oncebox's ScheduledExecutorService shutdown was interrupted, forcing shutdown", e);
+            log.error("oncebox's ScheduledExecutorService shutdown was interrupted, so it was forced", e);
             Thread.currentThread().interrupt();
         }
     }

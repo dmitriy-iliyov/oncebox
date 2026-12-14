@@ -46,7 +46,7 @@ public enum EventStatus {
         try {
             return valueOf(value.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Unknown EventStatus: " + value);
+            throw new IllegalArgumentException("Unknown EventStatus: %s".formatted(value));
         }
     }
 }

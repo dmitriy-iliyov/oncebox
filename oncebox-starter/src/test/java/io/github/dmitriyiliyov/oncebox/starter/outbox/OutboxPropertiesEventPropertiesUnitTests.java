@@ -63,7 +63,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
                 () -> event.applyDefaults(defaults));
 
         // then
-        assertEquals("'topic' cannot be null", e.getMessage());
+        assertEquals("'events.event.topic' cannot be null", e.getMessage());
     }
 
     @Test
@@ -80,7 +80,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
         // when / then
         assertThatThrownBy(() -> event.applyDefaults(defaults))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("'max-retries' cannot be negative");
+                .hasMessage("'events.event.max-retries' cannot be negative");
     }
 
     @Test
@@ -98,7 +98,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
                 () -> event.applyDefaults(defaults));
 
         // then
-        assertEquals("'topic' cannot be blank", e.getMessage());
+        assertEquals("'events.event.topic' cannot be blank", e.getMessage());
     }
 
     @Test

@@ -638,6 +638,19 @@ class OnceboxPropertiesPollingPropertiesUnitTests {
         }
 
         @Test
+        @DisplayName("UT applyDefaults() with a section when min-fixed-delay exceeds max-fixed-delay should name both with the section")
+        void applyDefaults_whenSectionGivenAndMinExceedsMax_shouldNameBothWithSection() {
+            // given
+            PollingProperties tested = adaptive(Duration.ZERO, Duration.ofHours(1), 2.0);
+
+            // when / then
+            assertThatThrownBy(() -> tested.applyDefaults(ADAPTIVE_DEFAULTS, "stuck-recovery.polling"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("'stuck-recovery.polling.min-fixed-delay' cannot be greater than " +
+                            "'stuck-recovery.polling.max-fixed-delay'");
+        }
+
+        @Test
         @DisplayName("UT Defaults.ofFixed() when fixed-delay is 0 should throw naming it")
         void ofFixed_whenFixedDelayIsZero_shouldThrow() {
             assertThatThrownBy(() -> Defaults.ofFixed(PollingType.FIXED, Duration.ZERO, Duration.ZERO))

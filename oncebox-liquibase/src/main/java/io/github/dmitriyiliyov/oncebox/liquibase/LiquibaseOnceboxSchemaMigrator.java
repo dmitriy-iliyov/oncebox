@@ -62,7 +62,7 @@ public class LiquibaseOnceboxSchemaMigrator implements OnceboxSchemaMigrator {
                     .map(filename -> location + filename)
                     .toList();
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot list migrations in " + location, e);
+            throw new UncheckedIOException("Cannot list migrations in %s".formatted(location), e);
         }
     }
 

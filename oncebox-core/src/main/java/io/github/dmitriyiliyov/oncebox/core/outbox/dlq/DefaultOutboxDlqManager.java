@@ -27,7 +27,7 @@ public class DefaultOutboxDlqManager implements OutboxDlqManager {
     @Override
     public void saveBatch(List<OutboxDlqEvent> events) {
         if (ListUtils.isEmpty(events)) {
-            log.debug("List of submitted events is empty, so saving was rejected");
+            log.debug("List of submitted events is empty, nothing to save");
             return;
         }
         repository.saveBatch(events);
@@ -43,7 +43,7 @@ public class DefaultOutboxDlqManager implements OutboxDlqManager {
     @Override
     public int deleteBatch(Set<UUID> ids) {
         if (SetUtils.isEmpty(ids)) {
-            log.debug("List of submitted ids is empty, so deleting was rejected");
+            log.debug("List of submitted ids is empty, nothing to delete");
             return 0;
         }
         return repository.deleteBatch(ids);

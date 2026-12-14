@@ -33,7 +33,7 @@ public class RabbitEventClassMapper implements ClassMapper {
         Class<?> mappedClass = mappings.get(eventType);
 
         if (mappedClass == null) {
-            throw new IllegalArgumentException("No mapping found for event type: " + eventType);
+            throw new IllegalArgumentException("No mapping found for event type: %s".formatted(eventType));
         }
 
         return mappedClass;
