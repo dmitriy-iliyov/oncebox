@@ -22,7 +22,7 @@ public class InboxProperties {
     @NestedConfigurationProperty
     private CacheProperties cache;
     @NestedConfigurationProperty
-    private OnceboxProperties.MetricsProperties metrics;
+    private MetricsProperties metrics;
     private Boolean failOnEmptyMappings = true;
 
     public void applyDefaults() {
@@ -49,7 +49,7 @@ public class InboxProperties {
             }
 
             if (metrics == null) {
-                metrics = new OnceboxProperties.MetricsProperties();
+                metrics = new MetricsProperties();
                 metrics.setEnabled(false);
             }
             metrics.applyDefaults();
@@ -69,7 +69,7 @@ public class InboxProperties {
             cache.setEnabled(false);
             cache.applyDefaults();
 
-            metrics = new OnceboxProperties.MetricsProperties();
+            metrics = new MetricsProperties();
             metrics.setEnabled(false);
             metrics.applyDefaults();
             failOnEmptyMappings = false;
@@ -116,11 +116,11 @@ public class InboxProperties {
         this.cache = cache;
     }
 
-    public OnceboxProperties.MetricsProperties getMetrics() {
+    public MetricsProperties getMetrics() {
         return metrics;
     }
 
-    public void setMetrics(OnceboxProperties.MetricsProperties metrics) {
+    public void setMetrics(MetricsProperties metrics) {
         this.metrics = metrics;
     }
 
@@ -214,6 +214,30 @@ public class InboxProperties {
             return "CacheProperties{" +
                     "enabled=" + enabled +
                     ", cacheName='" + cacheName + '\'' +
+                    '}';
+        }
+    }
+
+    public static final class MetricsProperties {
+
+        private Boolean enabled;
+
+        public void applyDefaults() {
+            enabled = enabled != null && enabled;
+        }
+
+        public Boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(Boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        @Override
+        public String toString() {
+            return "MetricsProperties{" +
+                    "enabled=" + enabled +
                     '}';
         }
     }

@@ -87,7 +87,7 @@
     },
     {
       "name": "oncebox.outbox.defaults.polling.multiplier",
-      "description": "Factor the 'adaptive' delay of the outbox publishing of an event type grows by after a run that found no work. Must be greater than 0.",
+      "description": "Factor the 'adaptive' delay of the outbox publishing of an event type grows by after a run that found no work. Must be greater than 1.",
       "defaultValue": 1.5
     },
     {
@@ -141,7 +141,7 @@
     },
     {
       "name": "oncebox.outbox.stuck-recovery.polling.multiplier",
-      "description": "Factor the 'adaptive' delay of the stuck event recovery grows by after a run that found no work. Must be greater than 0.",
+      "description": "Factor the 'adaptive' delay of the stuck event recovery grows by after a run that found no work. Must be greater than 1.",
       "defaultValue": 4.0
     },
     {
@@ -185,7 +185,7 @@
     },
     {
       "name": "oncebox.outbox.clean-up.polling.multiplier",
-      "description": "Factor the 'adaptive' delay of the outbox clean-up grows by after a run that found no work. Must be greater than 0.",
+      "description": "Factor the 'adaptive' delay of the outbox clean-up grows by after a run that found no work. Must be greater than 1.",
       "defaultValue": 2.0
     },
     {
@@ -224,7 +224,7 @@
     },
     {
       "name": "oncebox.outbox.dlq.polling.multiplier",
-      "description": "Factor the 'adaptive' delay of the dead letter queue transfers grows by after a run that found no work. Must be greater than 0.",
+      "description": "Factor the 'adaptive' delay of the dead letter queue transfers grows by after a run that found no work. Must be greater than 1.",
       "defaultValue": 10.0
     },
     {
@@ -324,7 +324,7 @@
     },
     {
       "name": "oncebox.outbox.dlq.clean-up.polling.multiplier",
-      "description": "Factor the 'adaptive' delay of the dead letter queue clean-up grows by after a run that found no work. Must be greater than 0.",
+      "description": "Factor the 'adaptive' delay of the dead letter queue clean-up grows by after a run that found no work. Must be greater than 1.",
       "defaultValue": 2.0
     },
     {
@@ -411,12 +411,12 @@
     },
     {
       "name": "oncebox.inbox.clean-up.polling.multiplier",
-      "description": "Factor the 'adaptive' delay of the inbox clean-up grows by after a run that found no work. Must be greater than 0.",
+      "description": "Factor the 'adaptive' delay of the inbox clean-up grows by after a run that found no work. Must be greater than 1.",
       "defaultValue": 2.0
     },
     {
       "name": "oncebox.inbox.cache.enabled",
-      "description": "Whether ids of consumed events are cached to skip a database lookup on a repeat. Off when the 'cache' section is absent, on once any of its properties is set.",
+      "description": "Whether ids of consumed events are cached to skip a database lookup on a repeat. Off unless set to true: setting only 'cache-name' does not turn the cache on.",
       "defaultValue": false
     },
     {
@@ -427,25 +427,6 @@
       "name": "oncebox.inbox.metrics.enabled",
       "description": "Whether the inbox registers its Micrometer metrics.",
       "defaultValue": false
-    },
-    {
-      "name": "oncebox.inbox.metrics.gauge.enabled",
-      "description": "Whether the inbox registers gauges that count stored rows, which query the database. Requires 'metrics.enabled'.",
-      "defaultValue": false
-    },
-    {
-      "name": "oncebox.inbox.metrics.gauge.cache.enabled",
-      "description": "Whether the the inbox gauges cache their counts instead of querying the database on every scrape.",
-      "defaultValue": true
-    },
-    {
-      "name": "oncebox.inbox.metrics.gauge.cache.ttls",
-      "description": "Exactly three cache TTLs, for the total count, the count by status and the count by event type and status. Any other number of values falls back to the default.",
-      "defaultValue": [
-        "60s",
-        "60s",
-        "60s"
-      ]
     }
   ],
   "ignored": {
