@@ -54,9 +54,9 @@ public class OnceboxAutoConfigurationVerifier {
                 );
     }
 
-    public void shouldRegisterOutboxPropertiesByDefault() {
+    public void shouldNotRegisterOutboxPropertiesWhenNoOutboxPropertyIsSet() {
         getBaseContextRunner().run(ctx ->
-                assertThat(ctx).hasSingleBean(OutboxProperties.class)
+                assertThat(ctx).doesNotHaveBean(OutboxProperties.class)
         );
     }
 
@@ -64,6 +64,15 @@ public class OnceboxAutoConfigurationVerifier {
         getBaseContextRunner()
                 .withPropertyValues("oncebox.outbox.enabled=true",
                         "oncebox.outbox.sender.type=kafka",
+                        "oncebox.outbox.events.my-event.topic=my.topic")
+                .run(ctx ->
+                        assertThat(ctx).hasSingleBean(OutboxProperties.class)
+                );
+    }
+
+    public void shouldRegisterOutboxPropertiesWhenAnyOutboxPropertyIsSet() {
+        getBaseContextRunner()
+                .withPropertyValues("oncebox.outbox.sender.type=kafka",
                         "oncebox.outbox.events.my-event.topic=my.topic")
                 .run(ctx ->
                         assertThat(ctx).hasSingleBean(OutboxProperties.class)

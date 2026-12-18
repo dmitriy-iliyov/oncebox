@@ -80,6 +80,12 @@ class OnAnyMetricsEnabledConditionIntegrationTests {
                 );
     }
 
+    // the condition alone, without the outbox properties the base runner always sets
+    private ApplicationContextRunner conditionRunner() {
+        return new ApplicationContextRunner()
+                .withUserConfiguration(TestConfiguration.class);
+    }
+
     @Test
     @DisplayName("IT should match when only outbox metrics enabled")
     void shouldMatch_whenOnlyOutboxMetricsEnabled() {
@@ -184,6 +190,56 @@ class OnAnyMetricsEnabledConditionIntegrationTests {
     void shouldNotMatch_whenInboxAbsentAndOutboxDisabled() {
         baseRunner()
                 .withPropertyValues("oncebox.outbox.metrics.enabled=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should not match when outbox explicitly disabled although its metrics are enabled")
+    void shouldNotMatch_whenOutboxDisabledAndOutboxMetricsEnabled() {
+        conditionRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.enabled=false",
+                        "oncebox.outbox.metrics.enabled=true"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should match when outbox explicitly disabled and inbox metrics enabled")
+    void shouldMatch_whenOutboxDisabledAndInboxMetricsEnabled() {
+        conditionRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.enabled=false",
+                        "oncebox.outbox.metrics.enabled=true",
+                        "oncebox.inbox.metrics.enabled=true"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should match when outbox metrics enabled is the only outbox property, since it turns the outbox on")
+    void shouldMatch_whenOutboxMetricsEnabledIsTheOnlyOutboxProperty() {
+        conditionRunner()
+                .withPropertyValues("oncebox.outbox.metrics.enabled=true")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should not match when no oncebox properties specified")
+    void shouldNotMatch_whenNoOnceboxPropertiesSpecified() {
+        conditionRunner()
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).doesNotHaveBean("conditionalBean");

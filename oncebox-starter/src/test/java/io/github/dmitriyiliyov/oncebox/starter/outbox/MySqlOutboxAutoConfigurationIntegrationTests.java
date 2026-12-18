@@ -45,6 +45,30 @@ class MySqlOutboxAutoConfigurationIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT context() when outbox block has no sender should fail on 'sender' cannot be null")
+    void context_whenOutboxBlockHasNoSender_shouldFailOnMissingSender() {
+        verifier.context_whenOutboxBlockHasNoSender_shouldFailOnMissingSender();
+    }
+
+    @Test
+    @DisplayName("IT context() when only enabled is true should fail on 'sender' cannot be null")
+    void context_whenOnlyEnabledIsTrue_shouldFailOnMissingSender() {
+        verifier.context_whenOnlyEnabledIsTrue_shouldFailOnMissingSender();
+    }
+
+    @Test
+    @DisplayName("IT context() when block without sender is disabled should start without outbox")
+    void context_whenBlockWithoutSenderIsDisabled_shouldStartWithoutOutbox() {
+        verifier.context_whenBlockWithoutSenderIsDisabled_shouldStartWithoutOutbox();
+    }
+
+    @Test
+    @DisplayName("IT context() when outbox is configured by environment variables should load outbox")
+    void context_whenOutboxIsConfiguredByEnvironmentVariables_shouldLoadOutbox() {
+        verifier.context_whenOutboxIsConfiguredByEnvironmentVariables_shouldLoadOutbox();
+    }
+
+    @Test
     @DisplayName("IT should register OutboxRepository bean")
     void shouldRegisterOutboxRepository() {
         verifier.shouldRegisterOutboxRepository();

@@ -10,8 +10,11 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.boot.context.properties.bind.BindHandler;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.bind.handler.NoUnboundElementsBindHandler;
+import org.springframework.boot.context.properties.source.UnboundElementsSourceFilter;
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.annotation.ImportBeanDefinitionRegistrar;
 import org.springframework.core.env.Environment;
@@ -38,15 +41,22 @@ public class OutboxPollingSchedulerRegistrar implements ImportBeanDefinitionRegi
     @Override
     public void registerBeanDefinitions(AnnotationMetadata importingClassMetadata, BeanDefinitionRegistry registry) {
 
-        Binder binder = Binder.get(environment);
-        OutboxProperties properties = binder.bind(
+        OnceboxProperties properties = Binder.get(environment).bind(
                 "oncebox",
-                Bindable.of(OnceboxProperties.class)
-                ).orElseThrow(() -> new IllegalStateException("'oncebox' properties are not specified"))
-                .getOutbox();
+                Bindable.of(OnceboxProperties.class),
+                new NoUnboundElementsBindHandler(BindHandler.DEFAULT, new UnboundElementsSourceFilter())
+        ).orElseGet(OnceboxProperties::new);
         properties.applyDefaults();
 
-        for (OutboxProperties.EventProperties event : properties.getEvents().values()) {
+        OutboxProperties outboxProperties = properties.getOutbox();
+        if (!outboxProperties.isEnabled()) {
+            throw new IllegalStateException("""
+                    an 'outbox' property is set but no key under it is known, check the ONCEBOX_OUTBOX_* \
+                    environment variables and the -Doncebox.outbox.* system properties for a misspelled key"""
+            );
+        }
+
+        for (OutboxProperties.EventProperties event : outboxProperties.getEvents().values()) {
 
             String beanName = BeanNameUtils.toBeanName(
                     event.getEventType(),

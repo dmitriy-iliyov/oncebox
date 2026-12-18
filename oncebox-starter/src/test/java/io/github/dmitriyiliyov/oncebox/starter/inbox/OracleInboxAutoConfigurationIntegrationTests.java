@@ -40,6 +40,30 @@ public class OracleInboxAutoConfigurationIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT context() when only inbox is configured and OutboxAutoConfiguration is present should start without outbox")
+    void context_whenOnlyInboxIsConfiguredAndOutboxAutoConfigurationIsPresent_shouldStartWithoutOutbox() {
+        verifier.context_whenOnlyInboxIsConfiguredAndOutboxAutoConfigurationIsPresent_shouldStartWithoutOutbox();
+    }
+
+    @Test
+    @DisplayName("IT context() when the outbox block holds only a misspelled key should fail naming the key")
+    void context_whenOutboxBlockHoldsOnlyMisspelledKey_shouldFailNamingTheKey() {
+        verifier.context_whenOutboxBlockHoldsOnlyMisspelledKey_shouldFailNamingTheKey();
+    }
+
+    @Test
+    @DisplayName("IT context() when the outbox is misspelled in an environment variable should fail pointing to the variables")
+    void context_whenOutboxIsMisspelledInEnvironmentVariable_shouldFailPointingToTheVariables() {
+        verifier.context_whenOutboxIsMisspelledInEnvironmentVariable_shouldFailPointingToTheVariables();
+    }
+
+    @Test
+    @DisplayName("IT context() when the outbox is misspelled in a system property should fail pointing to the properties")
+    void context_whenOutboxIsMisspelledInSystemProperty_shouldFailPointingToTheProperties() {
+        verifier.context_whenOutboxIsMisspelledInSystemProperty_shouldFailPointingToTheProperties();
+    }
+
+    @Test
     @DisplayName("IT should register InboxRepository bean")
     void shouldRegisterInboxRepository() {
         verifier.shouldRegisterInboxRepository();

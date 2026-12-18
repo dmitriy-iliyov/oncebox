@@ -21,12 +21,7 @@ import java.time.Duration;
 import java.util.List;
 
 @Configuration
-@ConditionalOnProperty(
-        prefix = "oncebox.outbox",
-        name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true
-)
+@ConditionalOnOutboxEnabled
 @ConditionalOnClass({MeterRegistry.class, OutboxMetrics.class})
 @ConditionalOnProperty(
         prefix = "oncebox.outbox.metrics",

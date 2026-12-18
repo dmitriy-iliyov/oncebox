@@ -4,10 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.inbox.*;
 import io.github.dmitriyiliyov.oncebox.core.inbox.cache.IdempotentConsumerCacheDecorator;
+import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxManager;
+import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxProcessor;
+import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxPublisher;
+import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxRepository;
 import io.github.dmitriyiliyov.oncebox.metrics.inbox.IdempotentConsumerMetricsDecorator;
 import io.github.dmitriyiliyov.oncebox.metrics.inbox.InboxManagerMetricsDecorator;
 import io.github.dmitriyiliyov.oncebox.metrics.inbox.MetricsInboxCacheListener;
 import io.github.dmitriyiliyov.oncebox.starter.OnceboxAutoConfiguration;
+import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxAutoConfiguration;
+import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -17,15 +23,18 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
+import org.springframework.boot.context.properties.bind.UnboundConfigurationPropertiesException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,8 +91,7 @@ public class InboxAutoConfigurationVerifier {
                         "oncebox.inbox.cache.enabled=true",
                         "oncebox.inbox.cache.cache-name=oncebox",
                         "oncebox.inbox.clean-up.enabled=true",
-                        "oncebox.inbox.clean-up.interval=PT1M",
-                        "oncebox.inbox.clean-up.retention=PT24H"
+                        "oncebox.inbox.clean-up.ttl=PT24H"
                 )
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
@@ -121,8 +129,7 @@ public class InboxAutoConfigurationVerifier {
                         "oncebox.inbox.cache.enabled=true",
                         "oncebox.inbox.cache.cache-name=oncebox",
                         "oncebox.inbox.clean-up.enabled=true",
-                        "oncebox.inbox.clean-up.interval=PT1M",
-                        "oncebox.inbox.clean-up.retention=PT24H"
+                        "oncebox.inbox.clean-up.ttl=PT24H"
                 )
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
@@ -195,6 +202,84 @@ public class InboxAutoConfigurationVerifier {
                     assertThat(ctx).doesNotHaveBean(DefaultInboxManager.class);
                     assertThat(ctx).doesNotHaveBean(InboxRepository.class);
                 });
+    }
+
+    // an inbox-only service with the outbox autoconfiguration on the list: the outbox used to load with no
+    // 'outbox' block and fail on its absent properties
+    public void context_whenOnlyInboxIsConfiguredAndOutboxAutoConfigurationIsPresent_shouldStartWithoutOutbox() {
+        // when / then
+        getBaseContextRunner()
+                .withConfiguration(AutoConfigurations.of(OutboxAutoConfiguration.class))
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+
+                    assertThat(ctx).doesNotHaveBean(OutboxPublisher.class);
+                    assertThat(ctx).doesNotHaveBean(OutboxProcessor.class);
+                    assertThat(ctx).doesNotHaveBean(OutboxManager.class);
+                    assertThat(ctx).doesNotHaveBean(OutboxRepository.class);
+                    assertThat(ctx).doesNotHaveBean("outboxRecoveryScheduler");
+                    assertThat(ctx).doesNotHaveBean("outboxCleanUpJobCreateCommand");
+                    assertThat(ctx).doesNotHaveBean(OutboxProperties.class);
+                    assertThat(ctx.getBeanDefinitionNames())
+                            .as("outbox polling schedulers")
+                            .noneMatch(name -> name.endsWith("OutboxPollingScheduler"));
+
+                    assertThat(ctx).hasSingleBean(InboxRepository.class);
+                    assertThat(ctx).hasBean("inboxManager");
+                    assertThat(ctx).hasBean(TRANSACTIONAL_CONSUMER);
+                    assertThat(ctx).hasBean(NON_TRANSACTIONAL_CONSUMER);
+                });
+    }
+
+    // a misspelled key is the only outbox property: the outbox block is there but binds to nothing, and the startup
+    // has to fail on the unknown key, not on an outbox loaded without its properties
+    public void context_whenOutboxBlockHoldsOnlyMisspelledKey_shouldFailNamingTheKey() {
+        // when / then
+        getBaseContextRunner()
+                .withConfiguration(AutoConfigurations.of(OutboxAutoConfiguration.class))
+                .withPropertyValues("oncebox.outbox.sendr.type=kafka")
+                .run(ctx -> {
+                    assertThat(ctx).hasFailed();
+                    assertThat(causes(ctx.getStartupFailure()))
+                            .as("no NullPointerException on the way")
+                            .noneMatch(NullPointerException.class::isInstance);
+                    assertThat(causes(ctx.getStartupFailure()))
+                            .filteredOn(UnboundConfigurationPropertiesException.class::isInstance)
+                            .singleElement()
+                            .extracting(failure -> ((UnboundConfigurationPropertiesException) failure)
+                                    .getUnboundProperties().stream()
+                                    .map(property -> property.getName().toString())
+                                    .toList())
+                            .isEqualTo(List.of("oncebox.outbox.sendr.type"));
+                });
+    }
+
+    // Spring checks neither environment variables nor system properties for unknown keys, so oncebox has to fail
+    // on its own when the only outbox key binds to nothing
+    public void context_whenOutboxIsMisspelledInEnvironmentVariable_shouldFailPointingToTheVariables() {
+        // when / then
+        getBaseContextRunner()
+                .withConfiguration(AutoConfigurations.of(OutboxAutoConfiguration.class))
+                .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                        new SystemEnvironmentPropertySource(
+                                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                                Map.of("ONCEBOX_OUTBOX_SENDR_TYPE", "kafka")
+                        )
+                ))
+                .run(ctx -> assertFailedOnUnknownOutboxKey(ctx.getStartupFailure()));
+    }
+
+    public void context_whenOutboxIsMisspelledInSystemProperty_shouldFailPointingToTheProperties() {
+        // when / then
+        getBaseContextRunner()
+                .withConfiguration(AutoConfigurations.of(OutboxAutoConfiguration.class))
+                .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                        new MapPropertySource(
+                                StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME,
+                                Map.of("oncebox.outbox.sendr.type", "kafka")
+                        )
+                ))
+                .run(ctx -> assertFailedOnUnknownOutboxKey(ctx.getStartupFailure()));
     }
 
     public void shouldRegisterInboxRepository() {
@@ -349,8 +434,7 @@ public class InboxAutoConfigurationVerifier {
                         "oncebox.inbox.cache.enabled=true",
                         "oncebox.inbox.cache.cache-name=oncebox",
                         "oncebox.inbox.clean-up.enabled=true",
-                        "oncebox.inbox.clean-up.interval=PT1M",
-                        "oncebox.inbox.clean-up.retention=PT24H"
+                        "oncebox.inbox.clean-up.ttl=PT24H"
                 )
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
@@ -609,5 +693,25 @@ public class InboxAutoConfigurationVerifier {
 
     private static TransactionTemplate transactionTemplate(ApplicationContext ctx) {
         return new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class));
+    }
+
+    private static void assertFailedOnUnknownOutboxKey(Throwable failure) {
+        assertThat(failure).as("startup failure").isNotNull();
+        assertThat(causes(failure))
+                .as("no NullPointerException on the way")
+                .noneMatch(NullPointerException.class::isInstance);
+        assertThat(causes(failure))
+                .filteredOn(IllegalStateException.class::isInstance)
+                .extracting(Throwable::getMessage)
+                .contains("an 'outbox' property is set but no key under it is known, check the ONCEBOX_OUTBOX_* "
+                        + "environment variables and the -Doncebox.outbox.* system properties for a misspelled key");
+    }
+
+    private static List<Throwable> causes(Throwable failure) {
+        List<Throwable> causes = new ArrayList<>();
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            causes.add(current);
+        }
+        return causes;
     }
 }

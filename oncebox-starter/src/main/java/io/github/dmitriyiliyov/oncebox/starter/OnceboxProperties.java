@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-@ConfigurationProperties(prefix = "oncebox")
+@ConfigurationProperties(prefix = "oncebox", ignoreUnknownFields = false)
 public class OnceboxProperties implements OnceboxPropertiesHolder {
 
     private final UUID workerId = UUID.randomUUID();

@@ -91,6 +91,11 @@ class OnceboxThreadPoolSizeIntegrationTests {
                         "oncebox.inbox.enabled=true",
                         "oncebox.inbox.source.type=kafka",
                         "oncebox.inbox.mappings.order-created=java.lang.String"
+                }, 1),
+                arguments("inbox only without any outbox property", new String [] {
+                        "oncebox.inbox.enabled=true",
+                        "oncebox.inbox.source.type=kafka",
+                        "oncebox.inbox.mappings.order-created=java.lang.String"
                 }, 1)
         );
     }

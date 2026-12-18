@@ -4,6 +4,7 @@ import io.github.dmitriyiliyov.oncebox.core.DistributedLockRepository;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxJobCreateCommand;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxScheduler;
 import io.github.dmitriyiliyov.oncebox.starter.inbox.InboxProperties;
+import io.github.dmitriyiliyov.oncebox.starter.outbox.ConditionalOnOutboxEnabled;
 import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,12 +56,7 @@ public class OnceboxAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(
-            prefix = "oncebox.outbox",
-            name = "enabled",
-            havingValue = "true",
-            matchIfMissing = true
-    )
+    @ConditionalOnOutboxEnabled
     public OutboxProperties outboxProperties() {
         return properties.getOutbox();
     }

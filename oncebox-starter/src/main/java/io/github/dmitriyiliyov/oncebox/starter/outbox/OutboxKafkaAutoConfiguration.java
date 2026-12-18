@@ -23,12 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 @Configuration
-@ConditionalOnProperty(
-        prefix = "oncebox.outbox",
-        name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true
-)
+@ConditionalOnOutboxEnabled
 @ConditionalOnClass({KafkaTemplate.class, KafkaOutboxSender.class})
 @ConditionalOnProperty(
         prefix = "oncebox.outbox.sender",

@@ -24,12 +24,7 @@ import java.util.concurrent.ScheduledExecutorService;
                 "org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration"
         }
 )
-@ConditionalOnProperty(
-        prefix = "oncebox.outbox",
-        name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true
-)
+@ConditionalOnOutboxEnabled
 @Import({
         OutboxPollingSchedulerRegistrar.class,
         OutboxAopConfiguration.class,

@@ -16,15 +16,21 @@ public class MySqlOnceboxAutoConfigurationIntegrationTests {
             );
 
     @Test
-    @DisplayName("IT should register OutboxProperties by default")
-    void shouldRegisterOutboxPropertiesByDefault() {
-        verifier.shouldRegisterOutboxPropertiesByDefault();
+    @DisplayName("IT should not register OutboxProperties when no outbox property is set")
+    void shouldNotRegisterOutboxPropertiesWhenNoOutboxPropertyIsSet() {
+        verifier.shouldNotRegisterOutboxPropertiesWhenNoOutboxPropertyIsSet();
     }
 
     @Test
     @DisplayName("IT should register OutboxProperties when enabled")
     void shouldRegisterOutboxPropertiesWhenEnabled() {
         verifier.shouldRegisterOutboxPropertiesWhenEnabled();
+    }
+
+    @Test
+    @DisplayName("IT should register OutboxProperties when any outbox property is set")
+    void shouldRegisterOutboxPropertiesWhenAnyOutboxPropertyIsSet() {
+        verifier.shouldRegisterOutboxPropertiesWhenAnyOutboxPropertyIsSet();
     }
 
     @Test

@@ -105,23 +105,23 @@ class OnAnyCleanUpEnabledConditionIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT should match when no clean-up properties specified")
-    void shouldMatch_whenNoPropertiesSpecified() {
+    @DisplayName("IT should not match when no oncebox properties specified, since neither outbox nor inbox is on")
+    void shouldNotMatch_whenNoPropertiesSpecified() {
         baseRunner()
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context).hasBean("conditionalBean");
+                    assertThat(context).doesNotHaveBean("conditionalBean");
                 });
     }
 
     @Test
-    @DisplayName("IT should match when outbox absent and inbox explicitly disabled")
-    void shouldMatch_whenOutboxAbsentAndInboxDisabled() {
+    @DisplayName("IT should not match when outbox absent and inbox clean-up explicitly disabled")
+    void shouldNotMatch_whenOutboxAbsentAndInboxDisabled() {
         baseRunner()
                 .withPropertyValues("oncebox.inbox.clean-up.enabled=false")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context).hasBean("conditionalBean");
+                    assertThat(context).doesNotHaveBean("conditionalBean");
                 });
     }
 
@@ -236,6 +236,71 @@ class OnAnyCleanUpEnabledConditionIntegrationTests {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should match when outbox block is set without clean-up property, outbox clean-up is on by default")
+    void shouldMatch_whenOutboxBlockSetWithoutCleanUpProperty() {
+        baseRunner()
+                .withPropertyValues("oncebox.outbox.sender.type=kafka")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should not match when outbox explicitly disabled and inbox absent")
+    void shouldNotMatch_whenOutboxDisabledAndInboxAbsent() {
+        baseRunner()
+                .withPropertyValues("oncebox.outbox.enabled=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should not match when outbox explicitly disabled although its dlq clean-up is enabled")
+    void shouldNotMatch_whenOutboxDisabledAndDlqCleanUpEnabled() {
+        baseRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.enabled=false",
+                        "oncebox.outbox.dlq.enabled=true",
+                        "oncebox.outbox.dlq.clean-up.enabled=true"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should match when outbox explicitly disabled and inbox enabled, inbox clean-up is on by default")
+    void shouldMatch_whenOutboxDisabledAndInboxEnabled() {
+        baseRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.enabled=false",
+                        "oncebox.inbox.enabled=true"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("conditionalBean");
+                });
+    }
+
+    @Test
+    @DisplayName("IT should not match when dlq clean-up is enabled but the dlq is not")
+    void shouldNotMatch_whenDlqCleanUpEnabledAndDlqNotEnabled() {
+        baseRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.clean-up.enabled=false",
+                        "oncebox.outbox.dlq.clean-up.enabled=true"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean("conditionalBean");
                 });
     }
 }

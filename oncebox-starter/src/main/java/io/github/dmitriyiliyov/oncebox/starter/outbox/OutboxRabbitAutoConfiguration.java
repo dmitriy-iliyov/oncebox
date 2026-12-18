@@ -17,12 +17,7 @@ import java.time.Duration;
 import java.util.Arrays;
 
 @Configuration
-@ConditionalOnProperty(
-        prefix = "oncebox.outbox",
-        name = "enabled",
-        havingValue = "true",
-        matchIfMissing = true
-)
+@ConditionalOnOutboxEnabled
 @ConditionalOnClass({RabbitTemplate.class, RabbitOutboxSender.class})
 @ConditionalOnProperty(
         prefix = "oncebox.outbox.sender",

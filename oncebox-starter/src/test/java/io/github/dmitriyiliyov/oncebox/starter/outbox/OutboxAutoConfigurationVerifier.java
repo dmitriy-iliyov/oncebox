@@ -22,9 +22,14 @@ import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,23 +49,8 @@ public class OutboxAutoConfigurationVerifier {
     }
 
     private ApplicationContextRunner getBaseContextRunner() {
-        return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(
-                        DataSourceAutoConfiguration.class,
-                        DataSourceTransactionManagerAutoConfiguration.class,
-                        TransactionAutoConfiguration.class,
-                        JacksonAutoConfiguration.class,
-                        OnceboxAutoConfiguration.class,
-                        OutboxAutoConfiguration.class,
-                        KafkaAutoConfiguration.class
-                ))
-                .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
-                .withBean(ObjectMapper.class, ObjectMapper::new)
+        return getRunnerWithoutOutboxProperties()
                 .withPropertyValues(
-                        "spring.datasource.url=" + dbUrl,
-                        "spring.datasource.driver-class-name=" + dbDriver,
-                        "spring.datasource.username=" + dbUsername,
-                        "spring.datasource.password=" + dbPassword,
                         "oncebox.outbox.sender.type=kafka",
                         "oncebox.outbox.sender.bean-name=kafkaTemplate",
                         "oncebox.outbox.events.my-event.topic=my.topic"
@@ -103,8 +93,7 @@ public class OutboxAutoConfigurationVerifier {
                         "oncebox.outbox.metrics.gauge.cache.ttls[1]=PT30S",
                         "oncebox.outbox.metrics.gauge.cache.ttls[2]=PT60S",
                         "oncebox.outbox.clean-up.enabled=true",
-                        "oncebox.outbox.clean-up.interval=PT1M",
-                        "oncebox.outbox.clean-up.retention=PT24H",
+                        "oncebox.outbox.clean-up.ttl=PT24H",
                         "oncebox.outbox.events.my-event.topic=my.topic",
                         "oncebox.outbox.events.other-event.topic=other.topic"
                 )
@@ -166,8 +155,7 @@ public class OutboxAutoConfigurationVerifier {
         getBaseContextRunner()
                 .withPropertyValues(
                         "oncebox.outbox.clean-up.enabled=true",
-                        "oncebox.outbox.clean-up.interval=PT1M",
-                        "oncebox.outbox.clean-up.retention=PT24H"
+                        "oncebox.outbox.clean-up.ttl=PT24H"
                 )
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
@@ -197,6 +185,67 @@ public class OutboxAutoConfigurationVerifier {
                     assertThat(ctx).doesNotHaveBean(OutboxMetrics.class);
                     assertThat(ctx).doesNotHaveBean(OutboxCache.class);
                     assertThat(ctx).doesNotHaveBean(OnceboxJobCreateCommand.class);
+                });
+    }
+
+    public void context_whenOutboxBlockHasNoSender_shouldFailOnMissingSender() {
+        // when / then
+        getRunnerWithoutOutboxProperties()
+                .withPropertyValues("oncebox.outbox.events.my-event.topic=my.topic")
+                .run(ctx -> {
+                    assertThat(ctx).hasFailed();
+                    assertThat(NestedExceptionUtils.getMostSpecificCause(ctx.getStartupFailure()))
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessage("'sender' cannot be null");
+                });
+    }
+
+    public void context_whenOnlyEnabledIsTrue_shouldFailOnMissingSender() {
+        // when / then
+        getRunnerWithoutOutboxProperties()
+                .withPropertyValues("oncebox.outbox.enabled=true")
+                .run(ctx -> {
+                    assertThat(ctx).hasFailed();
+                    assertThat(NestedExceptionUtils.getMostSpecificCause(ctx.getStartupFailure()))
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessage("'sender' cannot be null");
+                });
+    }
+
+    public void context_whenBlockWithoutSenderIsDisabled_shouldStartWithoutOutbox() {
+        // when / then
+        getRunnerWithoutOutboxProperties()
+                .withPropertyValues(
+                        "oncebox.outbox.enabled=false",
+                        "oncebox.outbox.events.my-event.topic=my.topic"
+                )
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx).doesNotHaveBean(OutboxPublisher.class);
+                    assertThat(ctx).doesNotHaveBean(OutboxManager.class);
+                    assertThat(ctx).doesNotHaveBean(OutboxProperties.class);
+                    assertThat(ctx).doesNotHaveBean("myeventOutboxPollingScheduler");
+                });
+    }
+
+    public void context_whenOutboxIsConfiguredByEnvironmentVariables_shouldLoadOutbox() {
+        // when / then
+        getRunnerWithoutOutboxProperties()
+                .withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                        new SystemEnvironmentPropertySource(
+                                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                                Map.of(
+                                        "ONCEBOX_OUTBOX_SENDER_TYPE", "kafka",
+                                        "ONCEBOX_OUTBOX_SENDER_BEANNAME", "kafkaTemplate",
+                                        "ONCEBOX_OUTBOX_EVENTS_MYEVENT_TOPIC", "my.topic"
+                                )
+                        )
+                ))
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx).hasSingleBean(OutboxPublisher.class);
+                    assertThat(ctx).hasBean("outboxRecoveryScheduler");
+                    assertThat(ctx).hasBean("myeventOutboxPollingScheduler");
                 });
     }
 
@@ -394,8 +443,7 @@ public class OutboxAutoConfigurationVerifier {
         getBaseContextRunner()
                 .withPropertyValues(
                         "oncebox.outbox.clean-up.enabled=true",
-                        "oncebox.outbox.clean-up.interval=PT1M",
-                        "oncebox.outbox.clean-up.retention=PT24H"
+                        "oncebox.outbox.clean-up.ttl=PT24H"
                 )
                 .run(ctx -> {
                     assertThat(ctx).hasBean("outboxCleanUpScheduler");
@@ -468,6 +516,27 @@ public class OutboxAutoConfigurationVerifier {
                         status.setRollbackOnly();
                     });
                 });
+    }
+
+    private ApplicationContextRunner getRunnerWithoutOutboxProperties() {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        DataSourceAutoConfiguration.class,
+                        DataSourceTransactionManagerAutoConfiguration.class,
+                        TransactionAutoConfiguration.class,
+                        JacksonAutoConfiguration.class,
+                        OnceboxAutoConfiguration.class,
+                        OutboxAutoConfiguration.class,
+                        KafkaAutoConfiguration.class
+                ))
+                .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
+                .withBean(ObjectMapper.class, ObjectMapper::new)
+                .withPropertyValues(
+                        "spring.datasource.url=" + dbUrl,
+                        "spring.datasource.driver-class-name=" + dbDriver,
+                        "spring.datasource.username=" + dbUsername,
+                        "spring.datasource.password=" + dbPassword
+                );
     }
 
     private static TransactionTemplate transactionTemplate(ApplicationContext ctx) {
