@@ -3,9 +3,11 @@
 ## Supported Versions
 
 | Version | Supported |
-|---------|-----------|
-| 2.0.x   | ✅         |
-| 1.x.x   | ❌         |
+|---------|:---------:|
+| 2.0.x   |    ✅     |
+| 1.x     |    ❌     |
+
+Fixes, including security fixes, are released only as a new patch of the supported line, so stay on its latest version.
 
 ## Reporting a Vulnerability
 

@@ -34,6 +34,7 @@ The full documentation lives **[here](https://dmitriy-iliyov.github.io/oncebox-d
 - [Delivery Guarantees](https://dmitriy-iliyov.github.io/oncebox-docs/docs/reference/guarantees/) - what is guaranteed, in which failure, and what is not.
 - [Configuration](https://dmitriy-iliyov.github.io/oncebox-docs/docs/reference/configuration/) - every property with its default.
 - [Schema Migrations](https://dmitriy-iliyov.github.io/oncebox-docs/docs/reference/schema/) - creating the tables with Flyway or Liquibase.
+- [Support Policy](https://dmitriy-iliyov.github.io/oncebox-docs/docs/support-policy/) - which versions receive fixes.
 
 ## Key Features
 - **Atomic persistence** - stores events within the same business transaction, ensuring consistency.
