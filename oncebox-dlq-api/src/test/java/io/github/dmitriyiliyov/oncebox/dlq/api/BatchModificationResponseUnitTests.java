@@ -3,6 +3,7 @@ package io.github.dmitriyiliyov.oncebox.dlq.api;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class BatchModificationResponseUnitTests {
@@ -38,7 +39,10 @@ public class BatchModificationResponseUnitTests {
         assertEquals(5, response.requestedCount());
         assertEquals(3, response.processedCount());
         assertEquals(OperationStatus.PARTIAL_SUCCESS, response.status());
-        assertEquals("Some events were not updated because they were in IN_PROCESS status.", response.message());
+        assertEquals(
+                "Some events were not updated because they were in IN_PROCESS status or do not exist in the DLQ.",
+                response.message()
+        );
     }
 
     @Test
@@ -72,6 +76,28 @@ public class BatchModificationResponseUnitTests {
         assertEquals(5, response.requestedCount());
         assertEquals(0, response.processedCount());
         assertEquals(OperationStatus.PARTIAL_SUCCESS, response.status());
-        assertEquals("Some events were not updated because they were in IN_PROCESS status.", response.message());
+        assertEquals(
+                "Some events were not updated because they were in IN_PROCESS status or do not exist in the DLQ.",
+                response.message()
+        );
+    }
+
+    @Test
+    @DisplayName("UT ofDelete() when actual deleted count is less than requested should return PARTIAL_SUCCESS")
+    void ofDelete_whenRequestedDoesNotEqualActual_shouldReturnPartialSuccess() {
+        // given
+        int requestedCount = 5;
+        int actualDeletedCount = 3;
+
+        // when
+        BatchModificationResponse response = BatchModificationResponse.ofDelete(requestedCount, actualDeletedCount);
+
+        // then
+        assertThat(response).isEqualTo(new BatchModificationResponse(
+                5,
+                3,
+                OperationStatus.PARTIAL_SUCCESS,
+                "Some events were not deleted because they were in IN_PROCESS status or do not exist in the DLQ."
+        ));
     }
 }

@@ -28,7 +28,7 @@ public record BatchModificationResponse(
 
         @Schema(
                 description = "Human-readable explanation of the operation result",
-                example = "Some events were not updated because they were in IN_PROCESS status.",
+                example = "Some events were not updated because they were in IN_PROCESS status or do not exist in the DLQ.",
                 requiredMode = Schema.RequiredMode.REQUIRED
         )
         String message
@@ -43,7 +43,7 @@ public record BatchModificationResponse(
             message = "All events were successfully updated.";
         } else {
             status = OperationStatus.PARTIAL_SUCCESS;
-            message = "Some events were not updated because they were in IN_PROCESS status.";
+            message = "Some events were not updated because they were in IN_PROCESS status or do not exist in the DLQ.";
         }
         return new BatchModificationResponse(requestedCount, actualUpdatedCount, status, message);
     }
@@ -65,7 +65,7 @@ public record BatchModificationResponse(
             message = "All events were successfully deleted.";
         } else {
             status = OperationStatus.PARTIAL_SUCCESS;
-            message = "Some events were not deleted because they were in IN_PROCESS status.";
+            message = "Some events were not deleted because they were in IN_PROCESS status or do not exist in the DLQ.";
         }
         return new BatchModificationResponse(requestedCount, actualDeletedCount, status, message);
     }
