@@ -31,8 +31,9 @@ public abstract class AbstractOutboxDlqRepository implements OutboxDlqRepository
     public void saveBatch(List<OutboxDlqEvent> eventBatch) {
         String sql = """
             INSERT INTO outbox_dlq_events
-            (id, status, dlq_status, event_type, payload_type, payload, retry_count, next_retry_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (id, status, dlq_status, event_type, aggregate_key, payload_type, payload, retry_count, next_retry_at,
+            created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         jdbcTemplate.batchUpdate(
                 sql,
@@ -43,12 +44,13 @@ public abstract class AbstractOutboxDlqRepository implements OutboxDlqRepository
                     ps.setString(2, event.getStatus().name());
                     ps.setString(3, event.getDlqStatus().name());
                     ps.setString(4, event.getEventType());
-                    ps.setString(5, event.getPayloadType());
-                    ps.setString(6, event.getPayload());
-                    ps.setInt(7, event.getRetryCount());
-                    setInstant(ps, 8, event.getNextRetryAt());
-                    setInstant(ps, 9, event.getCreatedAt());
-                    setInstant(ps, 10, event.getUpdatedAt());
+                    ps.setString(5, event.getAggregateKey());
+                    ps.setString(6, event.getPayloadType());
+                    ps.setString(7, event.getPayload());
+                    ps.setInt(8, event.getRetryCount());
+                    setInstant(ps, 9, event.getNextRetryAt());
+                    setInstant(ps, 10, event.getCreatedAt());
+                    setInstant(ps, 11, event.getUpdatedAt());
                 });
     }
 

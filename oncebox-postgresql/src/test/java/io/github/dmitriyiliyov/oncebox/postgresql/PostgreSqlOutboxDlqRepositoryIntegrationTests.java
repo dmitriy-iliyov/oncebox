@@ -49,6 +49,18 @@ class PostgreSqlOutboxDlqRepositoryIntegrationTests extends BasePostgresSqlInteg
     }
 
     @Test
+    @DisplayName("IT saveBatch() when the event has no aggregate key should read back null")
+    void saveBatch_whenEventHasNoAggregateKey_shouldReadBackNull() {
+        delegate.saveBatch_whenEventHasNoAggregateKey_shouldReadBackNull();
+    }
+
+    @Test
+    @DisplayName("IT saveBatch() when events have different aggregate keys should keep each event's key")
+    void saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        delegate.saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey();
+    }
+
+    @Test
     @DisplayName("IT saveBatch() when an event is moved should keep its times and stamp moved_at by the database clock")
     void saveBatch_whenEventIsMoved_shouldKeepItsTimesAndStampMovedAtByDatabaseClock() {
         delegate.saveBatch_whenEventIsMoved_shouldKeepItsTimesAndStampMovedAtByDatabaseClock();

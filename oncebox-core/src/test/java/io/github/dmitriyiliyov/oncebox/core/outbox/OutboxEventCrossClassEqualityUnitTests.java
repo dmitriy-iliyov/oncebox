@@ -20,7 +20,7 @@ class OutboxEventCrossClassEqualityUnitTests {
     void equals_whenOutboxAndDlqEventShareId_shouldBeFalseBothWays() {
         // given
         OutboxEvent outboxEvent = new OutboxEvent(ID, "TYPE", "JSON", "{}");
-        OutboxDlqEvent dlqEvent = new OutboxDlqEvent(ID, EventStatus.FAILED, "TYPE", "JSON", "{}",
+        OutboxDlqEvent dlqEvent = new OutboxDlqEvent(ID, EventStatus.FAILED, "TYPE", null, "JSON", "{}",
                 0, NOW, NOW, NOW, DlqStatus.MOVED, NOW);
 
         // when / then

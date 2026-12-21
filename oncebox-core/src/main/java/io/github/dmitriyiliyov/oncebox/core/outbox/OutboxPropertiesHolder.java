@@ -28,6 +28,14 @@ public interface OutboxPropertiesHolder {
     Map<String, EventPropertiesHolder> getEventHolders();
 
     /**
+     * Checks if a specific event type is configured with {@code ordered}.
+     *
+     * @param eventType the event type to check.
+     * @return          {@code true} if the event type is ordered, {@code false} if it is not or is not configured.
+     */
+    boolean isEventOrdered(String eventType);
+
+    /**
      * Holds properties for recovering stuck outbox events.
      * <p>
      * Stuck events are those that remain in the {@code IN_PROCESS} state for too long, usually due to a crash.
@@ -83,6 +91,12 @@ public interface OutboxPropertiesHolder {
          * The base delay for exponential backoff retry strategy, in milliseconds.
          */
         Long backoffDelay();
+
+        /**
+         * Whether events of this type are published under an aggregate key and sent with it; {@code false} unless
+         * configured.
+         */
+        boolean isOrdered();
     }
 
     /**

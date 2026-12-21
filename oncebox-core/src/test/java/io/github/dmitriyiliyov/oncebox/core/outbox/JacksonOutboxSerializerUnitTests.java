@@ -9,7 +9,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,32 +95,94 @@ class JacksonOutboxSerializerUnitTests {
     }
 
     @Test
-    @DisplayName("UT serialize(List) should serialize every event under its own id, in order")
-    void serializeList_whenEventsAreSerialized_shouldKeepOrderAndGiveEachItsId() throws Exception {
+    @DisplayName("UT serialize() without an aggregate key should return an event without a key")
+    void serialize_whenNoAggregateKeyIsGiven_shouldReturnEventWithoutKey() throws Exception {
         // given
-        TestEvent event1 = new TestEvent("test1");
-        TestEvent event2 = new TestEvent("test2");
-        when(uuidGenerator.generate()).thenReturn(ID_1, ID_2);
-        when(mapper.writeValueAsString(event1)).thenReturn("{\"value\":\"test1\"}");
-        when(mapper.writeValueAsString(event2)).thenReturn("{\"value\":\"test2\"}");
+        TestEvent event = new TestEvent("test");
+        when(uuidGenerator.generate()).thenReturn(ID_1);
+        when(mapper.writeValueAsString(event)).thenReturn("{\"value\":\"test\"}");
 
         // when
-        List<OutboxEvent> result = tested.serialize("type", List.of(event1, event2));
+        OutboxEvent result = tested.serialize("type", event);
 
         // then
-        assertThat(result).extracting(OutboxEvent::getId).containsExactly(ID_1, ID_2);
-        assertThat(result).extracting(OutboxEvent::getPayload)
-                .containsExactly("{\"value\":\"test1\"}", "{\"value\":\"test2\"}");
+        assertThat(result.getAggregateKey()).isNull();
     }
 
     @Test
-    @DisplayName("UT serialize(List) when the list is empty should return empty list without generating ids")
-    void serializeList_whenListIsEmpty_shouldReturnEmptyListWithoutGeneratingIds() {
+    @DisplayName("UT serialize(key) should return a new pending event carrying the key as a string")
+    void serializeWithKey_whenEventIsSerialized_shouldReturnPendingEventCarryingKey() throws Exception {
+        // given
+        TestEvent event = new TestEvent("test");
+        when(uuidGenerator.generate()).thenReturn(ID_1);
+        when(mapper.writeValueAsString(event)).thenReturn("{\"value\":\"test\"}");
+
         // when
-        List<OutboxEvent> result = tested.serialize("type", List.of());
+        OutboxEvent result = tested.serialize("type", "order-1", event);
 
         // then
-        assertThat(result).isEmpty();
+        assertThat(result.getId()).isEqualTo(ID_1);
+        assertThat(result.getStatus()).isEqualTo(EventStatus.PENDING);
+        assertThat(result.getEventType()).isEqualTo("type");
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
+        assertThat(result.getPayloadType()).isEqualTo(TestEvent.class.getName());
+        assertThat(result.getPayload()).isEqualTo("{\"value\":\"test\"}");
+        assertThat(result.getCreatedAt()).isNull();
+        assertThat(result.getNextRetryAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("UT serialize(key) when the key is a UUID should store its canonical string form")
+    void serializeWithKey_whenKeyIsUuid_shouldStoreItsCanonicalString() throws Exception {
+        // given
+        TestEvent event = new TestEvent("test");
+        when(uuidGenerator.generate()).thenReturn(ID_1);
+        when(mapper.writeValueAsString(event)).thenReturn("{}");
+
+        // when
+        OutboxEvent result = tested.serialize("type", ID_2, event);
+
+        // then
+        assertThat(result.getAggregateKey()).isEqualTo("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2");
+    }
+
+    @Test
+    @DisplayName("UT serialize(key) when the key is a Long should store its decimal form")
+    void serializeWithKey_whenKeyIsLong_shouldStoreItsDecimalForm() throws Exception {
+        // given
+        TestEvent event = new TestEvent("test");
+        when(uuidGenerator.generate()).thenReturn(ID_1);
+        when(mapper.writeValueAsString(event)).thenReturn("{}");
+
+        // when
+        OutboxEvent result = tested.serialize("type", 42L, event);
+
+        // then
+        assertThat(result.getAggregateKey()).isEqualTo("42");
+    }
+
+    @Test
+    @DisplayName("UT serialize(key) when Jackson fails should throw OutboxSerializationException")
+    void serializeWithKey_whenJacksonFails_shouldThrowOutboxSerializationException() throws Exception {
+        // given
+        TestEvent event = new TestEvent("fail");
+        when(uuidGenerator.generate()).thenReturn(ID_1);
+        when(mapper.writeValueAsString(event)).thenThrow(JsonProcessingException.class);
+
+        // when / then
+        assertThatThrownBy(() -> tested.serialize("type", "order-1", event))
+                .isInstanceOf(OutboxSerializationException.class)
+                .hasMessage("Error serializing outbox event, eventType=type")
+                .hasCauseInstanceOf(JsonProcessingException.class);
+    }
+
+    @Test
+    @DisplayName("UT serialize(key) when the key is null should throw NPE instead of storing the string null")
+    void serializeWithKey_whenKeyIsNull_shouldThrowNullPointerException() {
+        // when / then
+        assertThatThrownBy(() -> tested.serialize("type", null, new TestEvent("test")))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("aggregateKey cannot be null");
         verifyNoInteractions(uuidGenerator, mapper);
     }
 

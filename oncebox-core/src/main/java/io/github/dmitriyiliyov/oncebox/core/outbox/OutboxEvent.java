@@ -11,7 +11,7 @@ import java.util.UUID;
  * {@code nextRetryAt}, {@code createdAt} and {@code updatedAt} are set by the database clock, and inserts and
  * updates of the outbox table do not write the values an event carries: they hold what was last read from the
  * event's row, and are {@code null} on an event that has not been read from the database, such as one made by
- * {@link #OutboxEvent(UUID, String, String, String)}. The one exception is
+ * {@link #OutboxEvent(UUID, String, String, String, String)}. The one exception is
  * {@link OutboxRepository#saveBatchWithCreatedAt}, which writes the {@code createdAt} of each event.
  * <p>
  * {@code retryDelay} goes the other way: it is never read from the row, and on a finalize the database counts the
@@ -22,6 +22,7 @@ public class OutboxEvent {
     protected UUID id;
     protected EventStatus status;
     protected String eventType;
+    protected String aggregateKey;
     protected String payloadType;
     protected String payload;
     protected int retryCount;
@@ -30,11 +31,12 @@ public class OutboxEvent {
     protected Instant createdAt;
     protected Instant updatedAt;
 
-    public OutboxEvent(UUID id, EventStatus status, String eventType, String payloadType, String payload,
-                       int retryCount, Instant nextRetryAt, Instant createdAt, Instant updatedAt) {
+    public OutboxEvent(UUID id, EventStatus status, String eventType, String aggregateKey, String payloadType,
+                       String payload, int retryCount, Instant nextRetryAt, Instant createdAt, Instant updatedAt) {
         this.id = Objects.requireNonNull(id, "id cannot be null");
         this.status = status;
         this.eventType = eventType;
+        this.aggregateKey = aggregateKey;
         this.payloadType = payloadType;
         this.payload = payload;
         this.retryCount = retryCount;
@@ -43,8 +45,14 @@ public class OutboxEvent {
         this.updatedAt = updatedAt;
     }
 
+    public OutboxEvent(UUID id, String eventType, String aggregateKey, String payloadType, String payload) {
+        this(id, EventStatus.PENDING, eventType, aggregateKey, payloadType, payload,
+                -1, null, null, null);
+    }
+
     public OutboxEvent(UUID id, String eventType, String payloadType, String payload) {
-        this(id, EventStatus.PENDING, eventType, payloadType, payload, -1, null, null, null);
+        this(id, EventStatus.PENDING, eventType, null, payloadType, payload,
+                -1, null, null, null);
     }
 
     public OutboxEvent copy() {
@@ -52,6 +60,7 @@ public class OutboxEvent {
                 id,
                 status,
                 eventType,
+                aggregateKey,
                 payloadType,
                 payload,
                 retryCount,
@@ -77,6 +86,10 @@ public class OutboxEvent {
 
     public String getEventType() {
         return eventType;
+    }
+
+    public String getAggregateKey() {
+        return aggregateKey;
     }
 
     public String getPayloadType() {

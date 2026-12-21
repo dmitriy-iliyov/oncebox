@@ -62,6 +62,18 @@ class OutboxDlqApiComponentTests {
     }
 
     @Test
+    @DisplayName("CT GET /{id} when the event was published with an aggregate key should return the key")
+    void get_whenEventHasAggregateKey_shouldReturnTheKey() throws Exception {
+        // given
+        repository.reset(event(MOVED_ID, "order-created", "order-42", DlqStatus.MOVED));
+
+        // when / then
+        mockMvc.perform(get(BASE + "/{id}", MOVED_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.aggregateKey").value("order-42"));
+    }
+
+    @Test
     @DisplayName("CT DELETE /{id} when the event does not exist should answer 404 and delete nothing")
     void delete_whenEventMissing_shouldAnswer404() throws Exception {
         // when / then
@@ -153,9 +165,13 @@ class OutboxDlqApiComponentTests {
     }
 
     private static OutboxDlqEvent event(UUID id, String eventType, DlqStatus dlqStatus) {
+        return event(id, eventType, null, dlqStatus);
+    }
+
+    private static OutboxDlqEvent event(UUID id, String eventType, String aggregateKey, DlqStatus dlqStatus) {
         Instant at = Instant.parse("2026-09-24T10:00:00Z");
-        return new OutboxDlqEvent(id, EventStatus.FAILED, eventType, "io.example.Payload", "{}", 3, at, at, at,
-                dlqStatus, at);
+        return new OutboxDlqEvent(id, EventStatus.FAILED, eventType, aggregateKey, "io.example.Payload", "{}", 3, at,
+                at, at, dlqStatus, at);
     }
 
     @TestConfiguration
@@ -255,9 +271,9 @@ class OutboxDlqApiComponentTests {
         }
 
         private OutboxDlqEvent withDlqStatus(OutboxDlqEvent event, DlqStatus status) {
-            return new OutboxDlqEvent(event.getId(), event.getStatus(), event.getEventType(), event.getPayloadType(),
-                    event.getPayload(), event.getRetryCount(), event.getNextRetryAt(), event.getCreatedAt(),
-                    event.getUpdatedAt(), status, event.getMovedAt());
+            return new OutboxDlqEvent(event.getId(), event.getStatus(), event.getEventType(), event.getAggregateKey(),
+                    event.getPayloadType(), event.getPayload(), event.getRetryCount(), event.getNextRetryAt(),
+                    event.getCreatedAt(), event.getUpdatedAt(), status, event.getMovedAt());
         }
     }
 }

@@ -908,6 +908,7 @@ class OutboxDlqControllerIntegrationTests {
                 id,
                 EventStatus.FAILED,
                 "ORDER_CREATED",
+                null,
                 "io.example.OrderCreated",
                 "{\"orderId\":\"123\"}",
                 0,

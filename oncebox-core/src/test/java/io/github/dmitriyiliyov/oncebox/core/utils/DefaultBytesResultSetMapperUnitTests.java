@@ -86,6 +86,7 @@ class DefaultBytesResultSetMapperUnitTests {
         when(rs.getBytes("id")).thenReturn(idBytes);
         when(rs.getString("status")).thenReturn(status.name());
         when(rs.getString("event_type")).thenReturn(eventType);
+        when(rs.getString("aggregate_key")).thenReturn("order-1");
         when(rs.getString("payload_type")).thenReturn(payloadType);
         when(rs.getString("payload")).thenReturn(payload);
         when(rs.getInt("retry_count")).thenReturn(retryCount);
@@ -100,6 +101,7 @@ class DefaultBytesResultSetMapperUnitTests {
         assertThat(result.getId()).isEqualTo(id);
         assertThat(result.getStatus()).isEqualTo(status);
         assertThat(result.getEventType()).isEqualTo(eventType);
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
         assertThat(result.getPayloadType()).isEqualTo(payloadType);
         assertThat(result.getPayload()).isEqualTo(payload);
         assertThat(result.getRetryCount()).isEqualTo(retryCount);
@@ -130,6 +132,7 @@ class DefaultBytesResultSetMapperUnitTests {
         when(rs.getBytes("id")).thenReturn(idBytes);
         when(rs.getString("status")).thenReturn(status.name());
         when(rs.getString("event_type")).thenReturn(eventType);
+        when(rs.getString("aggregate_key")).thenReturn("order-1");
         when(rs.getString("payload_type")).thenReturn(payloadType);
         when(rs.getString("payload")).thenReturn(payload);
         when(rs.getInt("retry_count")).thenReturn(retryCount);
@@ -146,6 +149,7 @@ class DefaultBytesResultSetMapperUnitTests {
         assertThat(result.getId()).isEqualTo(id);
         assertThat(result.getStatus()).isEqualTo(status);
         assertThat(result.getEventType()).isEqualTo(eventType);
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
         assertThat(result.getPayloadType()).isEqualTo(payloadType);
         assertThat(result.getPayload()).isEqualTo(payload);
         assertThat(result.getRetryCount()).isEqualTo(retryCount);

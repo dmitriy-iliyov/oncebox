@@ -65,7 +65,7 @@ public class DefaultOutboxProcessorVerifier {
     public void process_emptyOutbox_doesNothing() {
         OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, 3, 2, 10_000L);
         processor.process(properties);
-        verify(outboxSenderMock, never()).sendEvents(any(), any());
+        verify(outboxSenderMock, never()).sendEvents(any(), anyBoolean(), any());
     }
 
     public void process_allEventsSentSuccessfully_statusChangedToProcessed() {
@@ -73,8 +73,8 @@ public class DefaultOutboxProcessorVerifier {
         OutboxEvent event2 = saveOutboxEvent(EventStatus.PENDING, 0);
         OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, 3, 2, 10_000L);
 
-        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), any())).thenAnswer(invocation -> {
-            List<OutboxEvent> events = invocation.getArgument(1);
+        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), anyBoolean(), any())).thenAnswer(invocation -> {
+            List<OutboxEvent> events = invocation.getArgument(2);
             Set<UUID> allIds = events.stream().map(OutboxEvent::getId).collect(Collectors.toSet());
             return new SenderResult(allIds, Collections.emptySet());
         });
@@ -84,7 +84,27 @@ public class DefaultOutboxProcessorVerifier {
         List<UUID> processedIds = queryIdsByStatus("PROCESSED");
         assertThat(processedIds).containsExactlyInAnyOrder(event1.getId(), event2.getId());
         assertThat(queryIdsByStatus("PENDING")).isEmpty();
-        verify(outboxSenderMock, times(1)).sendEvents(eq(properties.getTopic()), any());
+        verify(outboxSenderMock, times(1)).sendEvents(eq(properties.getTopic()), anyBoolean(), any());
+    }
+
+    public void process_whenEventTypeIsOrdered_shouldSendLoadedEventsAsOrderedWithTheirKeys() {
+        OutboxEvent first = saveOutboxEvent(EventStatus.PENDING, 0, "order-1");
+        OutboxEvent second = saveOutboxEvent(EventStatus.PENDING, 0, "order-2");
+        OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, 3, 2, 10_000L);
+        when(properties.isOrdered()).thenReturn(true);
+        Map<UUID, String> sentKeys = new HashMap<>();
+        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), eq(true), any())).thenAnswer(invocation -> {
+            List<OutboxEvent> events = invocation.getArgument(2);
+            events.forEach(event -> sentKeys.put(event.getId(), event.getAggregateKey()));
+            Set<UUID> allIds = events.stream().map(OutboxEvent::getId).collect(Collectors.toSet());
+            return new SenderResult(allIds, Collections.emptySet());
+        });
+
+        processor.process(properties);
+
+        verify(outboxSenderMock, never()).sendEvents(any(), eq(false), any());
+        assertThat(sentKeys).containsExactlyInAnyOrderEntriesOf(Map.of(first.getId(), "order-1", second.getId(), "order-2"));
+        assertThat(queryIdsByStatus("PROCESSED")).containsExactlyInAnyOrder(first.getId(), second.getId());
     }
 
     public void process_someEventsFailed_retryCountIncrementedAndNextRetryUpdated() {
@@ -92,7 +112,7 @@ public class DefaultOutboxProcessorVerifier {
         OutboxEvent failEvent = saveOutboxEvent(EventStatus.PENDING, 1);
         OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, 3, 2, 10_000L);
 
-        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), any())).thenReturn(
+        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), anyBoolean(), any())).thenReturn(
                 new SenderResult(
                         new HashSet<>(Set.of(successEvent.getId())),
                         new HashSet<>(Set.of(failEvent.getId()))
@@ -118,7 +138,7 @@ public class DefaultOutboxProcessorVerifier {
         OutboxEvent event2 = saveOutboxEvent(EventStatus.PENDING, 0);
         OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, 3, 2, 10_000L);
 
-        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), any()))
+        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), anyBoolean(), any()))
                 .thenThrow(new RuntimeException("Kafka is down"));
 
         processor.process(properties);
@@ -135,7 +155,7 @@ public class DefaultOutboxProcessorVerifier {
         OutboxEvent event = saveOutboxEvent(EventStatus.PENDING, maxRetries);
         OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, maxRetries, 2, 10_000L);
 
-        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), any())).thenReturn(
+        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), anyBoolean(), any())).thenReturn(
                 new SenderResult(Collections.emptySet(), Set.of(event.getId()))
         );
 
@@ -159,11 +179,15 @@ public class DefaultOutboxProcessorVerifier {
     }
 
     private OutboxEvent saveOutboxEvent(EventStatus status, int retryCount) {
+        return saveOutboxEvent(status, retryCount, null);
+    }
+
+    private OutboxEvent saveOutboxEvent(EventStatus status, int retryCount, String aggregateKey) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         Instant nextRetryTime = now.minusSeconds(60);
 
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), status, "ORDER_CREATED",
+                UUID.randomUUID(), status, "ORDER_CREATED", aggregateKey,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 retryCount, nextRetryTime, now, now
         );

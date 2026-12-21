@@ -64,10 +64,10 @@ class AbstractOutboxRepositoryUnitTests {
     }
 
     @Test
-    @DisplayName("UT save() should write the event without any time, leaving the times to the database")
+    @DisplayName("UT save() should write the event with its aggregate key and without any time")
     void save_whenCalled_shouldWriteEventWithoutTimes() throws SQLException {
         // given
-        OutboxEvent event = new OutboxEvent(EVENT_ID, "event-type", "payload-type", "{}");
+        OutboxEvent event = new OutboxEvent(EVENT_ID, "event-type", "order-1", "payload-type", "{}");
 
         // when
         tested.save(event);
@@ -76,18 +76,38 @@ class AbstractOutboxRepositoryUnitTests {
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
         verify(jdbcTemplate).update(sql.capture(), setter.capture());
-        assertThat(sql.getValue()).contains("(id, status, event_type, payload_type, payload, retry_count)")
-                .contains("VALUES (?, ?, ?, ?, ?, ?)");
+        assertThat(sql.getValue())
+                .contains("(id, status, event_type, aggregate_key, payload_type, payload, retry_count)")
+                .contains("VALUES (?, ?, ?, ?, ?, ?, ?)");
 
         PreparedStatement ps = mock(PreparedStatement.class);
         setter.getValue().setValues(ps);
         verify(uuidHelper).setToPs(ps, 1, EVENT_ID);
         verify(ps).setString(2, EventStatus.PENDING.name());
         verify(ps).setString(3, "event-type");
-        verify(ps).setString(4, "payload-type");
-        verify(ps).setString(5, "{}");
-        verify(ps).setInt(6, -1);
+        verify(ps).setString(4, "order-1");
+        verify(ps).setString(5, "payload-type");
+        verify(ps).setString(6, "{}");
+        verify(ps).setInt(7, -1);
         verifyNoMoreInteractions(ps);
+    }
+
+    @Test
+    @DisplayName("UT save() when the event has no aggregate key should write the key as NULL")
+    void save_whenEventHasNoAggregateKey_shouldWriteKeyAsNull() throws SQLException {
+        // given
+        OutboxEvent event = new OutboxEvent(EVENT_ID, "event-type", "payload-type", "{}");
+
+        // when
+        tested.save(event);
+
+        // then
+        ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        verify(jdbcTemplate).update(anyString(), setter.capture());
+        PreparedStatement ps = mock(PreparedStatement.class);
+        setter.getValue().setValues(ps);
+        verify(ps).setString(4, null);
+        verify(ps).setString(5, "payload-type");
     }
 
     @Test
@@ -95,7 +115,7 @@ class AbstractOutboxRepositoryUnitTests {
     @SuppressWarnings("unchecked")
     void saveBatch_whenCalled_shouldWriteEventsWithoutTimes() throws SQLException {
         // given
-        OutboxEvent event = new OutboxEvent(EVENT_ID, "event-type", "payload-type", "{}");
+        OutboxEvent event = new OutboxEvent(EVENT_ID, "event-type", "order-1", "payload-type", "{}");
 
         // when
         tested.saveBatch(List.of(event));
@@ -105,11 +125,14 @@ class AbstractOutboxRepositoryUnitTests {
         ArgumentCaptor<ParameterizedPreparedStatementSetter<OutboxEvent>> setter =
                 ArgumentCaptor.forClass(ParameterizedPreparedStatementSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), eq(List.of(event)), eq(1), setter.capture());
-        assertThat(sql.getValue()).contains("VALUES (?, ?, ?, ?, ?, ?)");
+        assertThat(sql.getValue())
+                .contains("(id, status, event_type, aggregate_key, payload_type, payload, retry_count)")
+                .contains("VALUES (?, ?, ?, ?, ?, ?, ?)");
 
         PreparedStatement ps = mock(PreparedStatement.class);
         setter.getValue().setValues(ps, event);
-        verify(ps).setInt(6, -1);
+        verify(ps).setString(4, "order-1");
+        verify(ps).setInt(7, -1);
         verify(ps, never()).setTimestamp(anyInt(), any());
         verify(ps, never()).setObject(anyInt(), any());
     }
@@ -130,8 +153,8 @@ class AbstractOutboxRepositoryUnitTests {
                 ArgumentCaptor.forClass(ParameterizedPreparedStatementSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), eq(List.of(event)), eq(1), setter.capture());
         assertThat(sql.getValue())
-                .contains("(id, status, event_type, payload_type, payload, retry_count, created_at)")
-                .contains("VALUES (?, ?, ?, ?, ?, ?, ?)")
+                .contains("(id, status, event_type, aggregate_key, payload_type, payload, retry_count, created_at)")
+                .contains("VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
                 .doesNotContain("next_retry_at")
                 .doesNotContain("updated_at");
 
@@ -139,8 +162,9 @@ class AbstractOutboxRepositoryUnitTests {
         setter.getValue().setValues(ps, event);
         verify(uuidHelper).setToPs(ps, 1, EVENT_ID);
         verify(ps).setString(2, EventStatus.PENDING.name());
-        verify(ps).setInt(6, 2);
-        assertThat(((TestOutboxRepository) tested).createdAtBindings).containsExactly(7 + "=" + NOW);
+        verify(ps).setString(4, "order-1");
+        verify(ps).setInt(7, 2);
+        assertThat(((TestOutboxRepository) tested).createdAtBindings).containsExactly(8 + "=" + NOW);
     }
 
     @Test
@@ -291,6 +315,26 @@ class AbstractOutboxRepositoryUnitTests {
     }
 
     @Test
+    @DisplayName("UT deleteBatch() should delete the rows by id, one placeholder per id, and return the count")
+    void deleteBatch_whenIdsAreGiven_shouldDeleteThemByIdAndReturnCount() throws SQLException {
+        // given
+        Set<UUID> ids = Set.of(EVENT_ID, OTHER_EVENT_ID);
+        String expectedSql = "DELETE FROM outbox_events WHERE id IN (?, ?)";
+        when(jdbcTemplate.update(eq(expectedSql), any(PreparedStatementSetter.class))).thenReturn(2);
+
+        // when
+        int deleted = tested.deleteBatch(ids);
+
+        // then
+        assertThat(deleted).isEqualTo(2);
+        ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        verify(jdbcTemplate).update(eq(expectedSql), setter.capture());
+        PreparedStatement ps = mock(PreparedStatement.class);
+        setter.getValue().setValues(ps);
+        verify(uuidHelper).setToPs(ps, 1, ids);
+    }
+
+    @Test
     @DisplayName("UT deleteBatch() when ids is empty should return 0 without reaching the database")
     void deleteBatch_whenIdsIsEmpty_shouldReturnZeroWithoutReachingDatabase() {
         // when
@@ -313,7 +357,7 @@ class AbstractOutboxRepositoryUnitTests {
 
     private static OutboxEvent event(Duration retryDelay) {
         OutboxEvent event = new OutboxEvent(
-                EVENT_ID, EventStatus.PENDING, "event-type", "payload-type", "{}", 2, NOW, NOW, NOW
+                EVENT_ID, EventStatus.PENDING, "event-type", "order-1", "payload-type", "{}", 2, NOW, NOW, NOW
         );
         event.setRetryDelay(retryDelay);
         return event;

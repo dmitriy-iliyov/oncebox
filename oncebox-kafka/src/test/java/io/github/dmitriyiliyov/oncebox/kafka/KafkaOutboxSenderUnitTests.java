@@ -9,9 +9,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.messaging.Message;
 
@@ -27,6 +29,9 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class KafkaOutboxSenderUnitTests {
+
+    private static final UUID EVENT_ID = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static final String AGGREGATE_KEY = "order-1";
 
     @Mock
     KafkaTemplate<String, String> kafkaTemplate;
@@ -56,7 +61,7 @@ public class KafkaOutboxSenderUnitTests {
         List<OutboxEvent> events = null;
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.failedIds()).isEmpty();
@@ -72,7 +77,7 @@ public class KafkaOutboxSenderUnitTests {
         List<OutboxEvent> events = List.of();
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.failedIds()).isEmpty();
@@ -89,6 +94,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{\"id\":\"%s\"}".formatted(UUID.randomUUID()),
                 0,
@@ -100,7 +106,7 @@ public class KafkaOutboxSenderUnitTests {
         when(kafkaTemplate.send(any(Message.class))).thenReturn(CompletableFuture.completedFuture(null));
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.processedIds()).isEqualTo(Set.of(event.getId()));
@@ -118,6 +124,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{\"id\":\"%s\"}".formatted(UUID.randomUUID()),
                 0,
@@ -129,7 +136,7 @@ public class KafkaOutboxSenderUnitTests {
         when(kafkaTemplate.send(any(Message.class))).thenThrow(new RuntimeException());
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.failedIds()).isEqualTo(Set.of(event.getId()));
@@ -147,6 +154,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{\"id\":\"%s\"}".formatted(UUID.randomUUID()),
                 0,
@@ -160,7 +168,7 @@ public class KafkaOutboxSenderUnitTests {
         when(kafkaTemplate.send(any(Message.class))).thenReturn((CompletableFuture) future);
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.failedIds()).isEqualTo(Set.of(event.getId()));
@@ -179,6 +187,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{}",
                 0,
@@ -191,7 +200,7 @@ public class KafkaOutboxSenderUnitTests {
         when(kafkaTemplate.send(any(Message.class))).thenReturn(new CompletableFuture<>());
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.failedIds()).isEqualTo(Set.of(event.getId()));
@@ -207,6 +216,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "invalid-json",
                 0,
@@ -218,7 +228,7 @@ public class KafkaOutboxSenderUnitTests {
         when(kafkaTemplate.send(any(Message.class))).thenThrow(new KafkaException());
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.failedIds()).isEqualTo(Set.of(event.getId()));
@@ -237,6 +247,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{}",
                 0,
@@ -249,6 +260,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{}",
                 0,
@@ -264,7 +276,7 @@ public class KafkaOutboxSenderUnitTests {
                 .thenThrow(new org.apache.kafka.common.errors.SerializationException("Too big or bad format"));
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.processedIds().contains(validEvent.getId())).as("Valid event should be processed").isTrue();
@@ -286,6 +298,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{}",
                 0,
@@ -297,6 +310,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{}",
                 0,
@@ -308,6 +322,7 @@ public class KafkaOutboxSenderUnitTests {
                 UUID.randomUUID(),
                 EventStatus.PENDING,
                 "TestOutboxEvent",
+                null,
                 TestOutboxEvent.class.getName(),
                 "{}",
                 0,
@@ -333,10 +348,55 @@ public class KafkaOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(topic, events);
+        SenderResult result = tested.sendEvents(topic, false, events);
 
         // then
         assertThat(result.processedIds()).containsExactly(event1.getId());
         assertThat(result.failedIds()).containsExactlyInAnyOrder(event2.getId(), event3.getId());
+    }
+
+    @Test
+    @DisplayName("UT sendEvents() when not ordered should send message without key even if event has aggregate key")
+    void sendEvents_whenNotOrdered_shouldSendMessageWithoutKey() {
+        // given
+        OutboxEvent event = keyedEvent(EVENT_ID, AGGREGATE_KEY);
+        when(kafkaTemplate.send(any(Message.class))).thenReturn(CompletableFuture.completedFuture(null));
+
+        // when
+        SenderResult result = tested.sendEvents("test-topic", false, List.of(event));
+
+        // then
+        assertThat(result.processedIds()).containsExactly(EVENT_ID);
+        assertThat(sentMessage().getHeaders()).doesNotContainKey(KafkaHeaders.KEY);
+    }
+
+    @Test
+    @DisplayName("UT sendEvents() when ordered should send each message keyed by its event's aggregate key")
+    void sendEvents_whenOrdered_shouldSendMessageKeyedByAggregateKey() {
+        // given
+        UUID otherId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        List<OutboxEvent> events = List.of(keyedEvent(EVENT_ID, AGGREGATE_KEY), keyedEvent(otherId, "order-2"));
+        when(kafkaTemplate.send(any(Message.class))).thenReturn(CompletableFuture.completedFuture(null));
+
+        // when
+        SenderResult result = tested.sendEvents("test-topic", true, events);
+
+        // then
+        assertThat(result.processedIds()).containsExactlyInAnyOrder(EVENT_ID, otherId);
+        ArgumentCaptor<Message<?>> captor = ArgumentCaptor.captor();
+        verify(kafkaTemplate, times(2)).send(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(message -> message.getHeaders().get(KafkaHeaders.KEY))
+                .containsExactly(AGGREGATE_KEY, "order-2");
+    }
+
+    private OutboxEvent keyedEvent(UUID id, String aggregateKey) {
+        return new OutboxEvent(id, "TestOutboxEvent", aggregateKey, TestOutboxEvent.class.getName(), "{}");
+    }
+
+    private Message<?> sentMessage() {
+        ArgumentCaptor<Message<?>> captor = ArgumentCaptor.captor();
+        verify(kafkaTemplate).send(captor.capture());
+        return captor.getValue();
     }
 }

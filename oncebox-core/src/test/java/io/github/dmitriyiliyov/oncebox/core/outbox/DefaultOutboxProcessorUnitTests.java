@@ -51,6 +51,7 @@ class DefaultOutboxProcessorUnitTests {
 
         lenient().when(properties.getEventType()).thenReturn("test-event-type");
         lenient().when(properties.getTopic()).thenReturn("test-topic");
+        lenient().when(properties.isOrdered()).thenReturn(false);
         lenient().when(properties.getBatchSize()).thenReturn(10);
         lenient().when(properties.getMaxRetries()).thenReturn(1);
         lenient().when(sender.isAvailable()).thenReturn(true);
@@ -93,17 +94,35 @@ class DefaultOutboxProcessorUnitTests {
         SenderResult senderResult = new SenderResult(processedIds, failedIds);
 
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
-        when(sender.sendEvents(topic, events)).thenReturn(senderResult);
+        when(sender.sendEvents(topic, false, events)).thenReturn(senderResult);
 
         // when
         tested.process(properties);
 
         // then
         verify(manager, times(1)).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
-        verify(sender, times(1)).sendEvents(topic, events);
+        verify(sender, times(1)).sendEvents(topic, false, events);
         verify(manager, times(1)).finalizeBatch(eq(events), eq(processedIds), eq(failedIds),
                 eq(maxRetries), any(Function.class), any(UUID.class));
         verifyNoMoreInteractions(manager);
+    }
+
+    @Test
+    @DisplayName("UT process() when the event type is ordered should ask the sender to keep the order")
+    void process_whenEventTypeIsOrdered_shouldSendAsOrdered() {
+        // given
+        OutboxEvent event = mock(OutboxEvent.class);
+        List<OutboxEvent> events = List.of(event);
+        when(properties.isOrdered()).thenReturn(true);
+        when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
+        when(sender.sendEvents(topic, true, events)).thenReturn(new SenderResult(Set.of(), Set.of()));
+
+        // when
+        tested.process(properties);
+
+        // then
+        verify(sender).sendEvents(topic, true, events);
+        verify(sender, never()).sendEvents(topic, false, events);
     }
 
     @Test
@@ -114,7 +133,7 @@ class DefaultOutboxProcessorUnitTests {
         OutboxEvent event = mock(OutboxEvent.class);
         List<OutboxEvent> events = List.of(event);
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
-        when(sender.sendEvents(topic, events)).thenReturn(new SenderResult(Set.of(), Set.of()));
+        when(sender.sendEvents(topic, false, events)).thenReturn(new SenderResult(Set.of(), Set.of()));
 
         // when
         tested.process(properties);
@@ -141,7 +160,7 @@ class DefaultOutboxProcessorUnitTests {
         List<OutboxEvent> events = List.of(event1, event2);
 
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
-        when(sender.sendEvents(topic, events)).thenThrow(RuntimeException.class);
+        when(sender.sendEvents(topic, false, events)).thenThrow(RuntimeException.class);
 
         // when
         tested.process(properties);
@@ -151,7 +170,7 @@ class DefaultOutboxProcessorUnitTests {
         ArgumentCaptor<Set<UUID>> failedCaptor = ArgumentCaptor.forClass(Set.class);
 
         verify(manager).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
-        verify(sender).sendEvents(topic, events);
+        verify(sender).sendEvents(topic, false, events);
         verify(manager).finalizeBatch(eq(events), processedCaptor.capture(), failedCaptor.capture(), eq(maxRetries), any(Function.class), any(UUID.class));
 
         assertThat(processedCaptor.getValue()).isNull();
@@ -180,7 +199,7 @@ class DefaultOutboxProcessorUnitTests {
 
         // then
         assertThat(processed).isZero();
-        verify(sender, never()).sendEvents(any(), any());
+        verify(sender, never()).sendEvents(any(), anyBoolean(), any());
         verify(manager).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
         verifyNoMoreInteractions(manager);
     }
@@ -196,7 +215,7 @@ class DefaultOutboxProcessorUnitTests {
 
         // then
         assertThat(processed).isZero();
-        verify(sender, never()).sendEvents(any(), any());
+        verify(sender, never()).sendEvents(any(), anyBoolean(), any());
         verify(manager).loadBatch(eq(eventType), eq(batchSize), any(UUID.class));
         verifyNoMoreInteractions(manager);
     }
@@ -213,7 +232,7 @@ class DefaultOutboxProcessorUnitTests {
         // then
         assertThat(processed).isZero();
         verifyNoInteractions(manager);
-        verify(sender, never()).sendEvents(any(), any());
+        verify(sender, never()).sendEvents(any(), anyBoolean(), any());
     }
 
     @Test
@@ -235,7 +254,7 @@ class DefaultOutboxProcessorUnitTests {
         verify(manager).loadBatch(eq(eventType), eq(batchSize), loadToken.capture());
         verify(manager).releaseBatch(Set.of(firstId, secondId), loadToken.getValue());
         verifyNoMoreInteractions(manager);
-        verify(sender, never()).sendEvents(any(), any());
+        verify(sender, never()).sendEvents(any(), anyBoolean(), any());
     }
 
     @Test
@@ -323,7 +342,7 @@ class DefaultOutboxProcessorUnitTests {
         OutboxEvent event = mock(OutboxEvent.class);
         List<OutboxEvent> events = List.of(event);
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
-        when(sender.sendEvents(topic, events)).thenReturn(new SenderResult(Set.of(), Set.of()));
+        when(sender.sendEvents(topic, false, events)).thenReturn(new SenderResult(Set.of(), Set.of()));
 
         // when
         tested.process(properties);
@@ -339,7 +358,7 @@ class DefaultOutboxProcessorUnitTests {
         OutboxEvent event = mock(OutboxEvent.class);
         List<OutboxEvent> events = List.of(event);
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(events);
-        when(sender.sendEvents(topic, events)).thenAnswer(invocation -> {
+        when(sender.sendEvents(topic, false, events)).thenAnswer(invocation -> {
             Thread.currentThread().interrupt();
             return new SenderResult(Set.of(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")), Set.of());
         });
@@ -350,7 +369,7 @@ class DefaultOutboxProcessorUnitTests {
         OutboxEvent event = mock(OutboxEvent.class);
         when(event.getId()).thenReturn(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(List.of(event));
-        when(sender.sendEvents(topic, List.of(event))).thenThrow(new RuntimeException("broker down"));
+        when(sender.sendEvents(topic, false, List.of(event))).thenThrow(new RuntimeException("broker down"));
         when(properties.backoffMultiplier()).thenReturn(multiplier);
         when(properties.backoffDelay()).thenReturn(delay);
 

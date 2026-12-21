@@ -103,7 +103,7 @@ class RabbitOutboxSenderUnitTests {
     @DisplayName("UT sendEvents() when events is null should return an empty result without touching the broker")
     void sendEvents_whenEventsIsNull_shouldReturnEmptyResult() {
         // when
-        SenderResult result = new RabbitOutboxSender(rabbitTemplate, TIMEOUT_MILLIS).sendEvents(EXCHANGE, null);
+        SenderResult result = new RabbitOutboxSender(rabbitTemplate, TIMEOUT_MILLIS).sendEvents(EXCHANGE, false, null);
 
         // then
         assertThat(result.processedIds()).isEmpty();
@@ -116,7 +116,7 @@ class RabbitOutboxSenderUnitTests {
     void sendEvents_whenEventsIsEmpty_shouldReturnEmptyResult() {
         // when
         SenderResult result = new RabbitOutboxSender(rabbitTemplate, TIMEOUT_MILLIS)
-                .sendEvents(EXCHANGE, Collections.emptyList());
+                .sendEvents(EXCHANGE, false, Collections.emptyList());
 
         // then
         assertThat(result.processedIds()).isEmpty();
@@ -131,7 +131,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(1, broker -> broker.ack(1L, false));
 
         // when
-        tested.sendEvents(EXCHANGE, List.of(FIRST));
+        tested.sendEvents(EXCHANGE, false, List.of(FIRST));
 
         // then
         ArgumentCaptor<AMQP.BasicProperties> properties = ArgumentCaptor.forClass(AMQP.BasicProperties.class);
@@ -151,7 +151,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(1, broker -> broker.ack(1L, false));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -169,7 +169,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(1, TIMEOUT_MILLIS, channel, broker -> broker.ack(1L, false));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -184,7 +184,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(1, broker -> broker.ack(1L, false));
 
         // when
-        tested.sendEvents(EXCHANGE, List.of(FIRST));
+        tested.sendEvents(EXCHANGE, false, List.of(FIRST));
 
         // then
         verify(channel).removeConfirmListener(broker.confirms);
@@ -201,7 +201,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(1, LONG_TIMEOUT_MILLIS, proxy, Broker::block);
 
         // when
-        tested.sendEvents(EXCHANGE, List.of(FIRST));
+        tested.sendEvents(EXCHANGE, false, List.of(FIRST));
 
         // then
         verify(connection).removeBlockedListener(broker.blocked);
@@ -218,7 +218,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND, THIRD));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND, THIRD));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -237,7 +237,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).isEmpty();
@@ -261,7 +261,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -277,7 +277,7 @@ class RabbitOutboxSenderUnitTests {
         open(connection).block();
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).isEmpty();
@@ -295,7 +295,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -314,7 +314,7 @@ class RabbitOutboxSenderUnitTests {
         ListAppender<ILoggingEvent> logs = captureLogs();
 
         // when
-        tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND, THIRD));
+        tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND, THIRD));
 
         // then
         assertThat(messages(logs, Level.WARN))
@@ -408,7 +408,7 @@ class RabbitOutboxSenderUnitTests {
         }));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -425,7 +425,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -439,7 +439,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(2, broker -> broker.ack(2L, true));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -456,7 +456,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.failedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -470,7 +470,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(2, broker -> broker.nack(2L, true));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.failedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -487,11 +487,43 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
         assertThat(result.failedIds()).containsExactly(SECOND.getId());
+    }
+
+    // What ordering means on RabbitMQ is undecided (BUGS.md #52): neither the routing key nor the aggregate key in
+    // the message is asserted, only what holds whatever the flag.
+    @Test
+    @DisplayName("UT sendEvents() when ordered should publish and split the batch by its confirms as when unordered")
+    void sendEvents_whenOrdered_shouldPublishEachEventAndSplitByConfirm() throws Exception {
+        // given
+        OutboxEvent first = keyedEvent("dddddddd-dddd-dddd-dddd-dddddddddddd", "order-1", "payload1");
+        OutboxEvent second = keyedEvent("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", "order-1", "payload2");
+        RabbitOutboxSender tested = senderReplying(2, broker -> {
+            broker.ack(1L, false);
+            broker.nack(2L, false);
+        });
+
+        // when
+        SenderResult result = tested.sendEvents(EXCHANGE, true, List.of(first, second));
+
+        // then
+        assertThat(result.processedIds()).containsExactly(first.getId());
+        assertThat(result.failedIds()).containsExactly(second.getId());
+        ArgumentCaptor<AMQP.BasicProperties> properties = ArgumentCaptor.forClass(AMQP.BasicProperties.class);
+        ArgumentCaptor<byte []> bodies = ArgumentCaptor.forClass(byte [].class);
+        verify(channel, times(2)).basicPublish(eq(EXCHANGE), anyString(), eq(true), properties.capture(),
+                bodies.capture());
+        assertThat(bodies.getAllValues())
+                .extracting(body -> new String(body, StandardCharsets.UTF_8))
+                .containsExactly("payload1", "payload2");
+        assertThat(properties.getAllValues())
+                .allSatisfy(published -> assertThat(published.getDeliveryMode()).isEqualTo(2))
+                .extracting(published -> published.getHeaders().get("oncebox_event_id"))
+                .containsExactly(first.getId().toString(), second.getId().toString());
     }
 
     @Test
@@ -505,7 +537,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -523,7 +555,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.failedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -541,7 +573,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -556,7 +588,7 @@ class RabbitOutboxSenderUnitTests {
         Thread.currentThread().interrupt();
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -573,7 +605,7 @@ class RabbitOutboxSenderUnitTests {
         Thread.currentThread().interrupt();
 
         // when
-        tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND, THIRD));
+        tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND, THIRD));
 
         // then
         assertThat(messages(logs, Level.ERROR))
@@ -591,7 +623,7 @@ class RabbitOutboxSenderUnitTests {
         ListAppender<ILoggingEvent> logs = captureLogs();
 
         // when
-        tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND, THIRD));
+        tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND, THIRD));
 
         // then
         assertThat(messages(logs, Level.ERROR))
@@ -608,7 +640,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(2, broker -> broker.ack(1L, false));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -622,7 +654,7 @@ class RabbitOutboxSenderUnitTests {
         doThrow(new AmqpException("Connection failed")).when(rabbitTemplate).execute(any(ChannelCallback.class));
 
         // when
-        SenderResult result = new RabbitOutboxSender(rabbitTemplate, TIMEOUT_MILLIS).sendEvents(EXCHANGE, List.of(FIRST));
+        SenderResult result = new RabbitOutboxSender(rabbitTemplate, TIMEOUT_MILLIS).sendEvents(EXCHANGE, false, List.of(FIRST));
 
         // then
         assertThat(result.failedIds()).containsExactly(FIRST.getId());
@@ -636,7 +668,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(2, 1_000L, proxy, broker -> broker.ack(1L, false));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -651,7 +683,7 @@ class RabbitOutboxSenderUnitTests {
         RabbitOutboxSender tested = senderReplying(3, 1_000L, proxy, broker -> broker.ack(1L, false));
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND, THIRD));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND, THIRD));
 
         // then
         assertThat(result.processedIds()).containsExactly(FIRST.getId());
@@ -670,7 +702,7 @@ class RabbitOutboxSenderUnitTests {
         });
 
         // when
-        SenderResult result = tested.sendEvents(EXCHANGE, List.of(FIRST, SECOND));
+        SenderResult result = tested.sendEvents(EXCHANGE, false, List.of(FIRST, SECOND));
 
         // then
         assertThat(result.processedIds()).containsExactlyInAnyOrder(FIRST.getId(), SECOND.getId());
@@ -775,6 +807,10 @@ class RabbitOutboxSenderUnitTests {
 
     private static OutboxEvent event(String id, String eventType, String payload) {
         return new OutboxEvent(UUID.fromString(id), eventType, "application/json", payload);
+    }
+
+    private static OutboxEvent keyedEvent(String id, String aggregateKey, String payload) {
+        return new OutboxEvent(UUID.fromString(id), "type1", aggregateKey, "application/json", payload);
     }
 
     /**

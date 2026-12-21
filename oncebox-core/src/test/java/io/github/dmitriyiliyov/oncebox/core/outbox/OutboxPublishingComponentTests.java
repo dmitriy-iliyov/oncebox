@@ -26,6 +26,8 @@ class OutboxPublishingComponentTests {
 
     private static final String EVENT_TYPE = "order-created";
     private static final String TOPIC = "orders";
+    private static final String ORDERED_TYPE = "order-shipped";
+    private static final String ORDERED_TOPIC = "shipments";
     private static final Instant START = Instant.parse("2026-09-24T10:00:00Z");
     private static final UUID FIRST_CAPTURE = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID SECOND_CAPTURE = UUID.fromString("22222222-2222-2222-2222-222222222222");
@@ -34,6 +36,8 @@ class OutboxPublishingComponentTests {
     private final InMemoryOutboxRepository repository = new InMemoryOutboxRepository(clock);
     private final RecordingOutboxSender sender = new RecordingOutboxSender();
     private final OutboxPropertiesHolder.EventPropertiesHolder eventProperties =
+            mock(OutboxPropertiesHolder.EventPropertiesHolder.class);
+    private final OutboxPropertiesHolder.EventPropertiesHolder orderedEventProperties =
             mock(OutboxPropertiesHolder.EventPropertiesHolder.class);
 
     private OutboxPublisher publisher;
@@ -44,6 +48,16 @@ class OutboxPublishingComponentTests {
     void setUp() {
         OutboxPropertiesHolder properties = mock(OutboxPropertiesHolder.class);
         when(properties.existEventType(EVENT_TYPE)).thenReturn(true);
+        when(properties.isEventOrdered(EVENT_TYPE)).thenReturn(false);
+        when(properties.existEventType(ORDERED_TYPE)).thenReturn(true);
+        when(properties.isEventOrdered(ORDERED_TYPE)).thenReturn(true);
+        when(orderedEventProperties.getEventType()).thenReturn(ORDERED_TYPE);
+        when(orderedEventProperties.getTopic()).thenReturn(ORDERED_TOPIC);
+        when(orderedEventProperties.isOrdered()).thenReturn(true);
+        when(orderedEventProperties.getBatchSize()).thenReturn(10);
+        when(orderedEventProperties.getMaxRetries()).thenReturn(3);
+        when(orderedEventProperties.backoffMultiplier()).thenReturn(2.0);
+        when(orderedEventProperties.backoffDelay()).thenReturn(10_000L);
         when(eventProperties.getEventType()).thenReturn(EVENT_TYPE);
         when(eventProperties.getTopic()).thenReturn(TOPIC);
         when(eventProperties.getBatchSize()).thenReturn(10);
@@ -54,6 +68,7 @@ class OutboxPublishingComponentTests {
         manager = new DefaultOutboxManager(repository);
         publisher = new DefaultOutboxPublisher(
                 properties,
+                new DefaultEventOrderChecker(),
                 new JacksonOutboxSerializer(new ObjectMapper(), new UuidV7Generator()),
                 manager
         );
@@ -75,8 +90,10 @@ class OutboxPublishingComponentTests {
         assertThat(sender.sent()).singleElement().satisfies(event -> {
             assertThat(event.getEventType()).isEqualTo(EVENT_TYPE);
             assertThat(event.getPayload()).contains("order-1");
+            assertThat(event.getAggregateKey()).isNull();
         });
         assertThat(sender.topics()).containsExactly(TOPIC);
+        assertThat(sender.orderedFlags()).containsExactly(false);
         assertThat(repository.onlyEvent().getStatus()).isEqualTo(EventStatus.PROCESSED);
     }
 
@@ -266,6 +283,75 @@ class OutboxPublishingComponentTests {
     }
 
     @Test
+    @DisplayName("CT publishOrdered(key) then process() should send the event under its key as ordered and mark it PROCESSED")
+    void processOrdered_whenPublishedWithExplicitKey_shouldSendUnderKeyAsOrderedAndMarkProcessed() {
+        // given
+        publisher.publishOrdered(ORDERED_TYPE, UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+                new OrderCreated("order-1"));
+        sender.answer(SenderResult::new, RecordingOutboxSender.ALL_PROCESSED);
+
+        // when
+        int processed = processor.process(orderedEventProperties);
+
+        // then
+        assertThat(processed).isEqualTo(1);
+        assertThat(sender.sent()).singleElement().satisfies(event -> {
+            assertThat(event.getEventType()).isEqualTo(ORDERED_TYPE);
+            assertThat(event.getAggregateKey()).isEqualTo("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+            assertThat(event.getPayload()).contains("order-1");
+        });
+        assertThat(sender.topics()).containsExactly(ORDERED_TOPIC);
+        assertThat(sender.orderedFlags()).containsExactly(true);
+        assertThat(repository.onlyEvent().getStatus()).isEqualTo(EventStatus.PROCESSED);
+    }
+
+    @Test
+    @DisplayName("CT publishOrdered() of an OrderedEvent should store it under the key the event carries")
+    void publishOrdered_whenEventCarriesItsKey_shouldStoreItUnderThatKey() {
+        // when
+        publisher.publishOrdered(ORDERED_TYPE, new OrderShipped(42L));
+
+        // then
+        OutboxEvent stored = repository.onlyEvent();
+        assertThat(stored.getAggregateKey()).isEqualTo("42");
+        assertThat(stored.getStatus()).isEqualTo(EventStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("CT publishOrdered(List) then process() should send every event under its own key, retried with its key kept")
+    void processOrdered_whenBatchIsPublished_shouldKeepEachKeyAcrossRetry() {
+        // given
+        publisher.publishOrdered(ORDERED_TYPE, List.of(new OrderShipped(1L), new OrderShipped(2L)));
+        sender.failWith(new IllegalStateException("broker down"));
+        processor.process(orderedEventProperties);
+        clock.advance(Duration.ofSeconds(10));
+        sender.answer(SenderResult::new, RecordingOutboxSender.ALL_PROCESSED);
+
+        // when
+        processor.process(orderedEventProperties);
+
+        // then
+        assertThat(repository.events())
+                .extracting(OutboxEvent::getAggregateKey, OutboxEvent::getStatus)
+                .containsExactlyInAnyOrder(
+                        tuple("1", EventStatus.PROCESSED),
+                        tuple("2", EventStatus.PROCESSED)
+                );
+        assertThat(sender.orderedFlags()).containsExactly(true, true);
+    }
+
+    @Test
+    @DisplayName("CT publishOrdered() when the event type is not ordered should store nothing")
+    void publishOrdered_whenEventTypeIsNotOrdered_shouldStoreNothing() {
+        // when / then
+        assertThatThrownBy(() -> publisher.publishOrdered(EVENT_TYPE, "order-1", new OrderCreated("order-1")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> publisher.publishOrdered(EVENT_TYPE, new OrderShipped(42L)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(repository.events()).isEmpty();
+    }
+
+    @Test
     @DisplayName("CT deleteProcessedBatch() should remove only PROCESSED events older than the ttl")
     void deleteProcessedBatch_shouldRemoveOnlyExpiredProcessedEvents() {
         // given
@@ -284,6 +370,14 @@ class OutboxPublishingComponentTests {
     }
 
     record OrderCreated(String orderId) {}
+
+    record OrderShipped(Long orderId) implements OrderedEvent {
+
+        @Override
+        public Object getAggregateKey() {
+            return orderId;
+        }
+    }
 
     private void assertWaitsForSendingAs(OutboxEvent published) {
         OutboxEvent event = repository.onlyEvent();
@@ -356,7 +450,8 @@ class OutboxPublishingComponentTests {
         public void save(OutboxEvent event) {
             Instant now = clock.instant();
             rows.put(event.getId(), new OutboxEvent(event.getId(), event.getStatus(), event.getEventType(),
-                    event.getPayloadType(), event.getPayload(), event.getRetryCount(), now, now, now));
+                    event.getAggregateKey(), event.getPayloadType(), event.getPayload(), event.getRetryCount(),
+                    now, now, now));
         }
 
         @Override
@@ -370,7 +465,8 @@ class OutboxPublishingComponentTests {
         public void saveBatchWithCreatedAt(List<OutboxEvent> eventBatch) {
             Instant now = clock.instant();
             eventBatch.forEach(event -> rows.put(event.getId(), new OutboxEvent(event.getId(), event.getStatus(),
-                    event.getEventType(), event.getPayloadType(), event.getPayload(), event.getRetryCount(), now,
+                    event.getEventType(), event.getAggregateKey(), event.getPayloadType(), event.getPayload(),
+                    event.getRetryCount(), now,
                     Objects.requireNonNull(event.getCreatedAt(), "createdAt cannot be null"), now)));
         }
 
@@ -469,8 +565,8 @@ class OutboxPublishingComponentTests {
         private OutboxEvent withRetryState(OutboxEvent row, OutboxEvent outcome) {
             Instant now = clock.instant();
             Instant nextRetryAt = outcome.getRetryDelay() == null ? row.getNextRetryAt() : now.plus(outcome.getRetryDelay());
-            return new OutboxEvent(row.getId(), outcome.getStatus(), row.getEventType(), row.getPayloadType(),
-                    row.getPayload(), outcome.getRetryCount(), nextRetryAt, row.getCreatedAt(), now);
+            return new OutboxEvent(row.getId(), outcome.getStatus(), row.getEventType(), row.getAggregateKey(),
+                    row.getPayloadType(), row.getPayload(), outcome.getRetryCount(), nextRetryAt, row.getCreatedAt(), now);
         }
 
         private boolean isHeldBy(UUID id, UUID lockToken) {
@@ -488,6 +584,7 @@ class OutboxPublishingComponentTests {
                     event.getId(),
                     status,
                     event.getEventType(),
+                    event.getAggregateKey(),
                     event.getPayloadType(),
                     event.getPayload(),
                     event.getRetryCount(),
@@ -504,6 +601,7 @@ class OutboxPublishingComponentTests {
 
         private final List<OutboxEvent> sent = new ArrayList<>();
         private final List<String> topics = new ArrayList<>();
+        private final List<Boolean> orderedFlags = new ArrayList<>();
         private Function<List<OutboxEvent>, SenderResult> behaviour;
         private BooleanSupplier availability = () -> true;
 
@@ -542,10 +640,15 @@ class OutboxPublishingComponentTests {
             return topics;
         }
 
+        List<Boolean> orderedFlags() {
+            return orderedFlags;
+        }
+
         @Override
-        public SenderResult sendEvents(String topic, List<OutboxEvent> events) {
+        public SenderResult sendEvents(String topic, boolean ordered, List<OutboxEvent> events) {
             sent.addAll(events);
             topics.add(topic);
+            orderedFlags.add(ordered);
             return behaviour.apply(events);
         }
     }

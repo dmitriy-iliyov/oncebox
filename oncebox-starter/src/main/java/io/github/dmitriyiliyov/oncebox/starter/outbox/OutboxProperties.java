@@ -170,6 +170,13 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> (EventPropertiesHolder) e.getValue()));
     }
 
+    @Override
+    public boolean isEventOrdered(String eventType) {
+        EventProperties properties = events.get(eventType);
+        if (properties == null) return false;
+        return properties.isOrdered();
+    }
+
     public Map<String, EventProperties> getEvents() {
         return events;
     }
@@ -366,6 +373,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
 
         private String eventType;
         private String topic;
+        private boolean ordered;
         private Integer batchSize;
         @NestedConfigurationProperty
         private OnceboxProperties.PollingProperties polling;
@@ -421,6 +429,15 @@ public class OutboxProperties implements OutboxPropertiesHolder {
 
         public void setTopic(String topic) {
             this.topic = topic;
+        }
+
+        @Override
+        public boolean isOrdered() {
+            return ordered;
+        }
+
+        public void setOrdered(boolean ordered) {
+            this.ordered = ordered;
         }
 
         @Override
@@ -498,6 +515,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
             if (!(o instanceof EventProperties that)) return false;
             return Objects.equals(eventType, that.eventType)
                     && Objects.equals(topic, that.topic)
+                    && ordered == that.ordered
                     && Objects.equals(batchSize, that.batchSize)
                     && Objects.equals(polling, that.polling)
                     && Objects.equals(maxRetries, that.maxRetries)
@@ -506,7 +524,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
 
         @Override
         public int hashCode() {
-            return Objects.hash(eventType, topic, batchSize, polling, maxRetries, backoff);
+            return Objects.hash(eventType, topic, ordered, batchSize, polling, maxRetries, backoff);
         }
 
         @Override
@@ -514,6 +532,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
             return "EventProperties{" +
                     "eventType='" + eventType + '\'' +
                     ", topic='" + topic + '\'' +
+                    ", ordered=" + ordered +
                     ", batchSize=" + batchSize +
                     ", polling=" + polling +
                     ", maxRetries=" + maxRetries +

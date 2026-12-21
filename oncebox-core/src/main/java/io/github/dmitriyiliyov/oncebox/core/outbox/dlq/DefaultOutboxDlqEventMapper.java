@@ -38,6 +38,7 @@ public class DefaultOutboxDlqEventMapper implements OutboxDlqEventMapper {
                 event.getId(),
                 EventStatus.PENDING,
                 event.getEventType(),
+                event.getAggregateKey(),
                 event.getPayloadType(),
                 event.getPayload(),
                 -1,

@@ -132,7 +132,7 @@ class OutboxKafkaAutoConfigurationIntegrationTests {
     @DisplayName("IT context() when the application defines its own sender should not check the template")
     void context_whenApplicationDefinesOwnSender_shouldNotCheckTemplate() {
         // given
-        OutboxSender ownSender = (topic, events) -> SenderResult.empty();
+        OutboxSender ownSender = (topic, ordered, events) -> SenderResult.empty();
 
         // when / then
         runner(template(Map.of("acks", "0"), true))

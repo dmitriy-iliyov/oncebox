@@ -66,6 +66,18 @@ class MySqlOutboxDlqRepositoryIntegrationTests extends BaseMySqlIntegrationTests
     }
 
     @Test
+    @DisplayName("IT saveBatch() when the event has no aggregate key should read back null")
+    void saveBatch_whenEventHasNoAggregateKey_shouldReadBackNull() {
+        delegate.saveBatch_whenEventHasNoAggregateKey_shouldReadBackNull();
+    }
+
+    @Test
+    @DisplayName("IT saveBatch() when events have different aggregate keys should keep each event's key")
+    void saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        delegate.saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey();
+    }
+
+    @Test
     @DisplayName("IT deleteBatch() for existing ids should delete and return count")
     void deleteBatch_existingIds_deletedAndReturnsCount() {
         delegate.deleteBatch_existingIds_deletedAndReturnsCount();

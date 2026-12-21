@@ -90,6 +90,15 @@ class PostgreSqlOutboxRepositoryIntegrationTests extends BasePostgresSqlIntegrat
     @Test @DisplayName("IT saveBatch() should persist all events")
     void saveBatch_multipleEvents_allPersisted() { delegate.saveBatch_multipleEvents_allPersisted(); }
 
+    @Test @DisplayName("IT save() when the event has no aggregate key should read back null")
+    void save_whenEventHasNoAggregateKey_shouldReadBackNull() { delegate.save_whenEventHasNoAggregateKey_shouldReadBackNull(); }
+
+    @Test @DisplayName("IT saveBatch() when events have different aggregate keys should keep each event's key")
+    void saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() { delegate.saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey(); }
+
+    @Test @DisplayName("IT saveBatchWithCreatedAt() when events have different aggregate keys should keep each event's key")
+    void saveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() { delegate.saveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey(); }
+
     @Test @DisplayName("IT saveBatch() with empty list should not throw")
     void saveBatch_emptyList_doesNotThrow() { delegate.saveBatch_emptyList_doesNotThrow(); }
 

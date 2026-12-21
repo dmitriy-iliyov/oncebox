@@ -13,6 +13,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ParameterizedPreparedStatementSetter;
+import org.springframework.jdbc.core.PreparedStatementSetter;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -102,6 +103,26 @@ class AbstractOutboxDlqRepositoryUnitTests {
     }
 
     @Test
+    @DisplayName("UT deleteBatch() should delete the rows by id, one placeholder per id, and return the count")
+    void deleteBatch_whenIdsAreGiven_shouldDeleteThemByIdAndReturnCount() throws SQLException {
+        // given
+        Set<UUID> ids = Set.of(ID, UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"));
+        String expectedSql = "DELETE FROM outbox_dlq_events WHERE id IN (?, ?)";
+        when(jdbcTemplate.update(eq(expectedSql), any(PreparedStatementSetter.class))).thenReturn(2);
+
+        // when
+        int deleted = tested.deleteBatch(ids);
+
+        // then
+        assertThat(deleted).isEqualTo(2);
+        ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        verify(jdbcTemplate).update(eq(expectedSql), setter.capture());
+        PreparedStatement ps = mock(PreparedStatement.class);
+        setter.getValue().setValues(ps);
+        verify(uuidHelper).setToPs(ps, 1, ids);
+    }
+
+    @Test
     @DisplayName("UT deleteBatch() when ids is empty should early return")
     void deleteBatch_whenIdsIsEmpty_shouldEarlyReturn() {
         // given
@@ -141,7 +162,7 @@ class AbstractOutboxDlqRepositoryUnitTests {
     void saveBatch_whenCalled_shouldWriteEventTimesAndLeaveMovedAtToDatabase() throws SQLException {
         // given
         OutboxDlqEvent event = OutboxDlqEvent.moved(new io.github.dmitriyiliyov.oncebox.core.outbox.OutboxEvent(
-                ID, EventStatus.FAILED, "type", "payloadType", "{}", 3, NEXT_RETRY_AT, CREATED_AT, UPDATED_AT));
+                ID, EventStatus.FAILED, "type", "order-1", "payloadType", "{}", 3, NEXT_RETRY_AT, CREATED_AT, UPDATED_AT));
 
         // when
         tested.saveBatch(List.of(event));
@@ -152,7 +173,8 @@ class AbstractOutboxDlqRepositoryUnitTests {
                 ArgumentCaptor.forClass(ParameterizedPreparedStatementSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), eq(List.of(event)), eq(1), setter.capture());
         assertThat(sql.getValue())
-                .contains("retry_count, next_retry_at, created_at, updated_at)")
+                .contains("(id, status, dlq_status, event_type, aggregate_key, payload_type, payload, retry_count,")
+                .contains("VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .doesNotContain("moved_at");
 
         PreparedStatement ps = mock(PreparedStatement.class);
@@ -161,12 +183,13 @@ class AbstractOutboxDlqRepositoryUnitTests {
         verify(ps).setString(2, EventStatus.FAILED.name());
         verify(ps).setString(3, DlqStatus.MOVED.name());
         verify(ps).setString(4, "type");
-        verify(ps).setString(5, "payloadType");
-        verify(ps).setString(6, "{}");
-        verify(ps).setInt(7, 3);
-        verify(ps).setObject(8, OffsetDateTime.ofInstant(NEXT_RETRY_AT, ZoneOffset.UTC));
-        verify(ps).setObject(9, OffsetDateTime.ofInstant(CREATED_AT, ZoneOffset.UTC));
-        verify(ps).setObject(10, OffsetDateTime.ofInstant(UPDATED_AT, ZoneOffset.UTC));
+        verify(ps).setString(5, "order-1");
+        verify(ps).setString(6, "payloadType");
+        verify(ps).setString(7, "{}");
+        verify(ps).setInt(8, 3);
+        verify(ps).setObject(9, OffsetDateTime.ofInstant(NEXT_RETRY_AT, ZoneOffset.UTC));
+        verify(ps).setObject(10, OffsetDateTime.ofInstant(CREATED_AT, ZoneOffset.UTC));
+        verify(ps).setObject(11, OffsetDateTime.ofInstant(UPDATED_AT, ZoneOffset.UTC));
         verifyNoMoreInteractions(ps);
     }
 }

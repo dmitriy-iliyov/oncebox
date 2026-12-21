@@ -1,7 +1,9 @@
 package io.github.dmitriyiliyov.oncebox.starter.outbox;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.dmitriyiliyov.oncebox.aop.OutboxPublishAspect;
+import io.github.dmitriyiliyov.oncebox.aop.DefaultOutboxPublishInterceptor;
+import io.github.dmitriyiliyov.oncebox.aop.OutboxPublishAdvisor;
+import io.github.dmitriyiliyov.oncebox.aop.OutboxPublishInterceptor;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxJobCreateCommand;
 import io.github.dmitriyiliyov.oncebox.core.outbox.*;
 import io.github.dmitriyiliyov.oncebox.metrics.outbox.OutboxManagerMetricsDecorator;
@@ -69,7 +71,9 @@ public class OutboxAutoConfigurationVerifier {
                     assertThat(ctx).hasSingleBean(OutboxSerializer.class);
                     assertThat(ctx).hasSingleBean(OutboxPublisher.class);
                     assertThat(ctx).hasSingleBean(UuidGenerator.class);
-                    assertThat(ctx).hasSingleBean(OutboxPublishAspect.class);
+                    assertThat(ctx).hasSingleBean(OutboxPublishAdvisor.class);
+                    assertThat(ctx).hasSingleBean(OutboxPublishInterceptor.class);
+                    assertThat(ctx).hasSingleBean(EventOrderChecker.class);
 
                     assertThat(ctx).hasBean("outboxRecoveryScheduler");
                     assertThat(ctx).hasBean("myeventOutboxPollingScheduler");
@@ -106,7 +110,9 @@ public class OutboxAutoConfigurationVerifier {
                     assertThat(ctx).hasSingleBean(OutboxSerializer.class);
                     assertThat(ctx).hasSingleBean(OutboxPublisher.class);
                     assertThat(ctx).hasSingleBean(UuidGenerator.class);
-                    assertThat(ctx).hasSingleBean(OutboxPublishAspect.class);
+                    assertThat(ctx).hasSingleBean(OutboxPublishAdvisor.class);
+                    assertThat(ctx).hasSingleBean(OutboxPublishInterceptor.class);
+                    assertThat(ctx).hasSingleBean(EventOrderChecker.class);
                     assertThat(ctx).hasSingleBean(OutboxCache.class);
                     assertThat(ctx).hasSingleBean(OnceboxJobCreateCommand.class);
 
@@ -289,10 +295,19 @@ public class OutboxAutoConfigurationVerifier {
         );
     }
 
-    public void shouldRegisterOutboxPublishAspect() {
-        getBaseContextRunner().run(ctx ->
-                assertThat(ctx).hasSingleBean(OutboxPublishAspect.class)
-        );
+    public void context_whenAspectJIsOnClasspath_shouldRegisterOutboxPublishAdvisorAndDefaultInterceptor() {
+        getBaseContextRunner().run(ctx -> {
+            assertThat(ctx).hasSingleBean(OutboxPublishAdvisor.class);
+            assertThat(ctx).hasSingleBean(OutboxPublishInterceptor.class);
+            assertThat(ctx.getBean(OutboxPublishInterceptor.class)).isInstanceOf(DefaultOutboxPublishInterceptor.class);
+        });
+    }
+
+    public void context_whenStarted_shouldRegisterDefaultEventOrderChecker() {
+        getBaseContextRunner().run(ctx -> {
+            assertThat(ctx).hasSingleBean(EventOrderChecker.class);
+            assertThat(ctx.getBean(EventOrderChecker.class)).isInstanceOf(DefaultEventOrderChecker.class);
+        });
     }
 
     public void shouldRegisteredMetricsRelatedBeans_whenAllMetricsEnabled() {
@@ -397,6 +412,57 @@ public class OutboxAutoConfigurationVerifier {
                 .run(ctx -> {
                     assertThat(ctx).hasSingleBean(UuidGenerator.class);
                     assertThat(ctx).hasBean("customUuidGenerator");
+                });
+    }
+
+    public void shouldNotRegisterEventOrderChecker_whenCustomBeanProvided() {
+        getBaseContextRunner()
+                .withBean("customEventOrderChecker", EventOrderChecker.class, () -> org.mockito.Mockito.mock(EventOrderChecker.class))
+                .run(ctx -> {
+                    assertThat(ctx).hasNotFailed();
+                    assertThat(ctx).hasSingleBean(EventOrderChecker.class);
+                    assertThat(ctx).hasBean("customEventOrderChecker");
+                    assertThat(ctx).doesNotHaveBean(DefaultEventOrderChecker.class);
+                    assertThat(ctx).hasSingleBean(OutboxPublisher.class);
+                });
+    }
+
+    public void shouldNotRegisterOutboxPublisher_whenCustomBeanProvided() {
+        getBaseContextRunner()
+                .withBean("customOutboxPublisher", OutboxPublisher.class, () -> org.mockito.Mockito.mock(OutboxPublisher.class))
+                .run(ctx -> {
+                    assertThat(ctx).hasSingleBean(OutboxPublisher.class);
+                    assertThat(ctx).hasBean("customOutboxPublisher");
+                    assertThat(ctx).doesNotHaveBean(DefaultOutboxPublisher.class);
+                });
+    }
+
+    public void shouldNotRegisterOutboxPublishInterceptor_whenCustomBeanProvided() {
+        getBaseContextRunner()
+                .withBean(
+                        "customOutboxPublishInterceptor",
+                        OutboxPublishInterceptor.class,
+                        () -> org.mockito.Mockito.mock(OutboxPublishInterceptor.class)
+                )
+                .run(ctx -> {
+                    assertThat(ctx).hasSingleBean(OutboxPublishInterceptor.class);
+                    assertThat(ctx).hasBean("customOutboxPublishInterceptor");
+                    assertThat(ctx).doesNotHaveBean(DefaultOutboxPublishInterceptor.class);
+                    assertThat(ctx).hasSingleBean(OutboxPublishAdvisor.class);
+                });
+    }
+
+    public void shouldNotRegisterOutboxPublishAdvisor_whenCustomBeanProvided() {
+        getBaseContextRunner()
+                .withBean(
+                        "customOutboxPublishAdvisor",
+                        OutboxPublishAdvisor.class,
+                        () -> new OutboxPublishAdvisor(org.mockito.Mockito.mock(OutboxPublishInterceptor.class))
+                )
+                .run(ctx -> {
+                    assertThat(ctx).hasSingleBean(OutboxPublishAdvisor.class);
+                    assertThat(ctx).hasBean("customOutboxPublishAdvisor");
+                    assertThat(ctx).doesNotHaveBean("outboxPublishAdvisor");
                 });
     }
 

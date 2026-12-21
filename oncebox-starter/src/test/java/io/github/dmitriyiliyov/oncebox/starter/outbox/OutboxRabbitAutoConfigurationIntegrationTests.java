@@ -74,7 +74,7 @@ class OutboxRabbitAutoConfigurationIntegrationTests {
     @DisplayName("IT context() when the application defines its own sender should not check the timeout")
     void context_whenApplicationDefinesOwnSender_shouldNotCheckTimeout(CapturedOutput output) {
         // given
-        OutboxSender ownSender = (topic, events) -> SenderResult.empty();
+        OutboxSender ownSender = (topic, ordered, events) -> SenderResult.empty();
 
         // when / then
         runner.withBean("ownSender", OutboxSender.class, () -> ownSender).run(context -> {

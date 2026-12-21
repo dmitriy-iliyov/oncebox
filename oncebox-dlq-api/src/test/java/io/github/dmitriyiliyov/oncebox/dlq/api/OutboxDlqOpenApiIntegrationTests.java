@@ -135,6 +135,16 @@ class OutboxDlqOpenApiIntegrationTests {
                 .containsExactlyInAnyOrder("ids", "eventType");
     }
 
+    @Test
+    @DisplayName("IT api-docs OutboxDlqEvent should document the aggregate key the response carries")
+    void apiDocs_outboxDlqEvent_shouldDocumentAggregateKey() throws Exception {
+        // when
+        JsonNode schemas = apiDocs().path("components").path("schemas");
+
+        // then
+        assertThat(fieldNames(schemas.path("OutboxDlqEvent").path("properties"))).contains("aggregateKey");
+    }
+
     private JsonNode apiDocs() throws Exception {
         String body = mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body);

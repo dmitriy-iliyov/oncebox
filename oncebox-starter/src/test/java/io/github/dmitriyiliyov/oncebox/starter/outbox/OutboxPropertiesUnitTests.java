@@ -879,6 +879,42 @@ public class OutboxPropertiesUnitTests {
     }
 
     @Test
+    @DisplayName("UT isEventOrdered() when the event type is configured with ordered should return true")
+    void isEventOrdered_whenEventTypeIsOrdered_shouldReturnTrue() {
+        // given
+        OutboxProperties tested = propertiesWithEvents(Map.of(
+                "order-created", eventProperties("orders", true),
+                "user-registered", eventProperties("users", false)
+        ));
+
+        // when / then
+        assertThat(tested.isEventOrdered("order-created")).isTrue();
+    }
+
+    @Test
+    @DisplayName("UT isEventOrdered() when the event type is configured without ordered should return false")
+    void isEventOrdered_whenEventTypeIsUnordered_shouldReturnFalse() {
+        // given
+        OutboxProperties tested = propertiesWithEvents(Map.of(
+                "order-created", eventProperties("orders", true),
+                "user-registered", eventProperties("users", false)
+        ));
+
+        // when / then
+        assertThat(tested.isEventOrdered("user-registered")).isFalse();
+    }
+
+    @Test
+    @DisplayName("UT isEventOrdered() when the event type is not configured should return false")
+    void isEventOrdered_whenEventTypeIsNotConfigured_shouldReturnFalse() {
+        // given
+        OutboxProperties tested = propertiesWithEvents(Map.of("order-created", eventProperties("orders", true)));
+
+        // when / then
+        assertThat(tested.isEventOrdered("unknown-event")).isFalse();
+    }
+
+    @Test
     @DisplayName("UT getEvents() should return unmodifiable map")
     public void getEvents_shouldReturnUnmodifiableMap() {
         OutboxProperties properties = new OutboxProperties();
@@ -1169,5 +1205,23 @@ public class OutboxPropertiesUnitTests {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("'events.order-created.batch-size' cannot be negative or 0");
         }
+    }
+
+    private static OutboxProperties propertiesWithEvents(Map<String, OutboxProperties.EventProperties> events) {
+        OutboxProperties properties = new OutboxProperties();
+        OutboxProperties.SenderProperties sender = new OutboxProperties.SenderProperties();
+        sender.setType(TransportType.KAFKA);
+        sender.setBeanName("bean");
+        properties.setSender(sender);
+        properties.setEvents(new HashMap<>(events));
+        properties.applyDefaults();
+        return properties;
+    }
+
+    private static OutboxProperties.EventProperties eventProperties(String topic, boolean ordered) {
+        OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
+        event.setTopic(topic);
+        event.setOrdered(ordered);
+        return event;
     }
 }

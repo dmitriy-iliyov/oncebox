@@ -45,7 +45,7 @@ public class RabbitOutboxSender implements OutboxSender {
     }
 
     @Override
-    public SenderResult sendEvents(String exchange, List<OutboxEvent> events) {
+    public SenderResult sendEvents(String exchange, boolean ordered, List<OutboxEvent> events) {
         if (ListUtils.isEmpty(events)) {
             return SenderResult.empty();
         }

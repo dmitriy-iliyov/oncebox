@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS outbox_events (
     id UUID PRIMARY KEY,
     status VARCHAR(50) NOT NULL,
     event_type VARCHAR(255) NOT NULL,
+    aggregate_key VARCHAR(255),
     payload_type VARCHAR(255) NOT NULL,
     payload TEXT NOT NULL,
     retry_count INTEGER NOT NULL,

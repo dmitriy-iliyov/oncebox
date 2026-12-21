@@ -49,7 +49,7 @@
     },
     {
       "name": "oncebox.outbox.events",
-      "description": "Outbox event types keyed by event type, each with a required 'topic' and optional 'batch-size', 'max-retries', 'polling' and 'backoff' that override 'defaults'."
+      "description": "Outbox event types keyed by event type, each with a required 'topic', an optional 'ordered' flag (false by default) and optional 'batch-size', 'max-retries', 'polling' and 'backoff' that override 'defaults'."
     },
     {
       "name": "oncebox.outbox.defaults.batch-size",

@@ -68,7 +68,7 @@ public class DefaultOutboxDlqEventMapperUnitTests {
     void toDlqEvent_shouldPreserveEventTypeAndPayloadType() {
         // given
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "OrderCreated",
+                UUID.randomUUID(), EventStatus.FAILED, "OrderCreated", null,
                 "com.example.OrderCreatedEvent", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now()
         );
@@ -82,12 +82,28 @@ public class DefaultOutboxDlqEventMapperUnitTests {
     }
 
     @Test
+    @DisplayName("UT toDlqEvent() should preserve the aggregate key")
+    void toDlqEvent_whenEventHasAggregateKey_shouldPreserveIt() {
+        // given
+        OutboxEvent event = new OutboxEvent(
+                UUID.randomUUID(), EventStatus.FAILED, "t", "order-1", "t", "{}", 1,
+                Instant.now(), Instant.now(), Instant.now()
+        );
+
+        // when
+        OutboxDlqEvent result = tested.toDlqEvent(event);
+
+        // then
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
+    }
+
+    @Test
     @DisplayName("UT toDlqEvent() should preserve payload")
     void toDlqEvent_shouldPreservePayload() {
         // given
         String payload = "{\"orderId\":\"123\"}";
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "t", "t", payload, 1,
+                UUID.randomUUID(), EventStatus.FAILED, "t", null, "t", payload, 1,
                 Instant.now(), Instant.now(), Instant.now()
         );
 
@@ -120,7 +136,7 @@ public class DefaultOutboxDlqEventMapperUnitTests {
         Instant updatedAt  = Instant.parse("2023-12-31T22:00:00Z");
 
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "t", "t", "{}", 3,
+                UUID.randomUUID(), EventStatus.FAILED, "t", null, "t", "{}", 3,
                 nextRetryAt, createdAt, updatedAt
         );
 
@@ -246,11 +262,27 @@ public class DefaultOutboxDlqEventMapperUnitTests {
     }
 
     @Test
+    @DisplayName("UT toOutboxEvent() should preserve the aggregate key")
+    void toOutboxEvent_whenDlqEventHasAggregateKey_shouldPreserveIt() {
+        // given
+        OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
+                UUID.randomUUID(), EventStatus.FAILED, "t", "order-1", "t", "{}", 2,
+                Instant.now(), Instant.now(), Instant.now(), DlqStatus.TO_RETRY, Instant.now()
+        );
+
+        // when
+        OutboxEvent result = tested.toOutboxEvent(dlqEvent);
+
+        // then
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
+    }
+
+    @Test
     @DisplayName("UT toOutboxEvent() should preserve eventType and payloadType")
     void toOutboxEvent_shouldPreserveEventTypeAndPayloadType() {
         // given
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "PaymentProcessed",
+                UUID.randomUUID(), EventStatus.FAILED, "PaymentProcessed", null,
                 "com.example.PaymentEvent", "{}", 2,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.TO_RETRY, Instant.now()
         );
@@ -269,7 +301,7 @@ public class DefaultOutboxDlqEventMapperUnitTests {
         // given
         String payload = "{\"amount\":100}";
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "t", "t", payload, 1,
+                UUID.randomUUID(), EventStatus.FAILED, "t", null, "t", payload, 1,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.TO_RETRY, Instant.now()
         );
 
@@ -415,14 +447,14 @@ public class DefaultOutboxDlqEventMapperUnitTests {
 
     private OutboxEvent outboxEvent(UUID id, int retryCount) {
         return new OutboxEvent(
-                id, EventStatus.FAILED, "type", "type", "{}", retryCount,
+                id, EventStatus.FAILED, "type", null, "type", "{}", retryCount,
                 Instant.now(), Instant.now(), Instant.now()
         );
     }
 
     private OutboxDlqEvent dlqEvent(UUID id, Instant createdAt) {
         return new OutboxDlqEvent(
-                id, EventStatus.FAILED, "type", "type", "{}", 5,
+                id, EventStatus.FAILED, "type", null, "type", "{}", 5,
                 Instant.now(), createdAt, Instant.now(), DlqStatus.TO_RETRY, Instant.now()
         );
     }

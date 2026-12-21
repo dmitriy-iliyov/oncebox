@@ -20,10 +20,10 @@ public class OutboxDlqEvent extends OutboxEvent {
     private DlqStatus dlqStatus;
     private Instant movedAt;
 
-    public OutboxDlqEvent(UUID id, EventStatus status, String eventType, String payloadType, String payload,
-                          int retryCount, Instant nextRetryAt, Instant createdAt, Instant updatedAt, DlqStatus dlqStatus,
-                          Instant movedAt) {
-        super(id, status, eventType, payloadType, payload, retryCount, nextRetryAt, createdAt, updatedAt);
+    public OutboxDlqEvent(UUID id, EventStatus status, String eventType, String aggregateKey, String payloadType,
+                          String payload, int retryCount, Instant nextRetryAt, Instant createdAt, Instant updatedAt,
+                          DlqStatus dlqStatus, Instant movedAt) {
+        super(id, status, eventType, aggregateKey, payloadType, payload, retryCount, nextRetryAt, createdAt, updatedAt);
         this.dlqStatus = dlqStatus;
         this.movedAt = movedAt;
     }
@@ -33,6 +33,7 @@ public class OutboxDlqEvent extends OutboxEvent {
                 event.getId(),
                 EventStatus.FAILED,
                 event.getEventType(),
+                event.getAggregateKey(),
                 event.getPayloadType(),
                 event.getPayload(),
                 event.getRetryCount(),
@@ -50,6 +51,7 @@ public class OutboxDlqEvent extends OutboxEvent {
                 id,
                 status,
                 eventType,
+                aggregateKey,
                 payloadType,
                 payload,
                 retryCount,

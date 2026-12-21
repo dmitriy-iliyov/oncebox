@@ -301,6 +301,18 @@ class OracleOutboxDlqApiRepositoryIntegrationTests extends BaseDlqApiOracleInteg
     }
 
     @Test
+    @DisplayName("IT findById() when the event has an aggregate key should return it")
+    void findById_whenEventHasAggregateKey_shouldReturnIt() {
+        delegate.findById_whenEventHasAggregateKey_shouldReturnIt();
+    }
+
+    @Test
+    @DisplayName("IT findById() when the event has no aggregate key should return a null key")
+    void findById_whenEventHasNoAggregateKey_shouldReturnNullKey() {
+        delegate.findById_whenEventHasNoAggregateKey_shouldReturnNullKey();
+    }
+
+    @Test
     @DisplayName("IT updateBatchStatus() by ids should return actual updated count")
     void updateBatchStatus_returnsActualUpdatedCount() {
         delegate.updateBatchStatus_returnsActualUpdatedCount();

@@ -91,7 +91,7 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
                                     List<OutboxEvent> events,
                                     UUID lockToken) {
         try {
-            return sender.sendEvents(properties.getTopic(), events);
+            return sender.sendEvents(properties.getTopic(), properties.isOrdered(), events);
         } catch (Exception e) {
             log.error(
                     "Error when sending outbox events batch, eventType={}, topic={}, size={}, lockToken={}",

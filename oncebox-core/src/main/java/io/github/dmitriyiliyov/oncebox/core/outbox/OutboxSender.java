@@ -16,7 +16,7 @@ public interface OutboxSender {
      * and spend no retries.
      * <p>
      * Called on every poll, so an implementation answers from the state it already knows, without a call to the
-     * broker. {@code true} does not promise that the next {@link #sendEvents(String, List)} succeeds.
+     * broker. {@code true} does not promise that the next {@link #sendEvents(String, boolean, List)} succeeds.
      *
      * @return {@code false} if the broker is known not to accept events; {@code true} by default.
      */
@@ -35,10 +35,12 @@ public interface OutboxSender {
      * {@code IN_PROCESS} until stuck recovery returns it and it is sent again; an event in both is treated as
      * failed. Throwing instead of returning marks the whole batch as failed.
      *
-     * @param topic  logical channel for events; represents a Kafka topic, RabbitMQ exchange, or any other event
-     *               stream destination.
-     * @param events list of events to send.
-     * @return       {@link SenderResult} containing sets of processed and failed event IDs.
+     * @param topic   logical channel for events; represents a Kafka topic, RabbitMQ exchange, or any other event
+     *                stream destination.
+     * @param ordered whether the event type of the batch is configured with {@code ordered}; each event then
+     *                carries its {@link OutboxEvent#getAggregateKey() aggregate key}.
+     * @param events  list of events to send.
+     * @return        {@link SenderResult} containing sets of processed and failed event IDs.
      */
-    SenderResult sendEvents(String topic, List<OutboxEvent> events);
+    SenderResult sendEvents(String topic, boolean ordered, List<OutboxEvent> events);
 }

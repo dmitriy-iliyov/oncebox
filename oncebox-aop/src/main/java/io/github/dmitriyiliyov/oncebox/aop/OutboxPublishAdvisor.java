@@ -1,6 +1,5 @@
 package io.github.dmitriyiliyov.oncebox.aop;
 
-import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxPublisher;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.Aspect;
@@ -10,12 +9,12 @@ import org.springframework.aop.support.AopUtils;
 import org.springframework.context.expression.MethodBasedEvaluationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.ParameterNameDiscoverer;
+import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 
 import java.lang.reflect.Method;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -28,18 +27,18 @@ import java.util.Objects;
  * with {@code @Transactional} on the same method.
  * */
 @Aspect
-public class OutboxPublishAspect {
+public class OutboxPublishAdvisor {
 
     private final ExpressionParser expressionParser;
-    private final OutboxPublisher publisher;
     private final ParameterNameDiscoverer parameterNameDiscoverer;
+    private final OutboxPublishInterceptor interceptor;
 
-    public OutboxPublishAspect(OutboxPublisher publisher) {
-        this(publisher, new DefaultParameterNameDiscoverer());
+    public OutboxPublishAdvisor(OutboxPublishInterceptor interceptor) {
+        this(new DefaultParameterNameDiscoverer(), interceptor);
     }
 
-    OutboxPublishAspect(OutboxPublisher publisher, ParameterNameDiscoverer parameterNameDiscoverer) {
-        this.publisher = Objects.requireNonNull(publisher, "publisher cannot be null");
+    OutboxPublishAdvisor(ParameterNameDiscoverer parameterNameDiscoverer, OutboxPublishInterceptor interceptor) {
+        this.interceptor = Objects.requireNonNull(interceptor, "interceptor cannot be null");
         this.parameterNameDiscoverer = Objects.requireNonNull(
                 parameterNameDiscoverer,
                 "parameterNameDiscoverer cannot be null"
@@ -56,19 +55,13 @@ public class OutboxPublishAspect {
             argNames = "joinPoint,outboxPublish,result"
     )
     public void advice(JoinPoint joinPoint, OutboxPublish outboxPublish, Object result) {
-        Object payload = result;
-        String spelPayload = outboxPublish.payload();
-        if (spelPayload != null && !spelPayload.isBlank() && !spelPayload.equals("#result")) {
-            StandardEvaluationContext context = getContext(joinPoint);
-            context.setVariable("result", result);
-            payload = expressionParser.parseExpression(spelPayload).getValue(context);
-        }
-        Objects.requireNonNull(payload, "payload cannot be null");
-        if (payload instanceof List<?>) {
-            publisher.publish(outboxPublish.eventType(), (List<?>) payload);
-            return;
-        }
-        publisher.publish(outboxPublish.eventType(), payload);
+        StandardEvaluationContext context = getContext(joinPoint);
+        context.setVariable("result", result);
+        interceptor.intercept(
+                outboxPublish.eventType(),
+                resolveAggregateKey(outboxPublish, context),
+                resolvePayload(outboxPublish, result, context)
+        );
     }
 
     StandardEvaluationContext getContext(JoinPoint joinPoint) {
@@ -83,5 +76,29 @@ public class OutboxPublishAspect {
                 joinPoint.getArgs(),
                 parameterNameDiscoverer
         );
+    }
+
+    private Object resolvePayload(OutboxPublish outboxPublish, Object result, EvaluationContext context) {
+        Object payload = result;
+        String spel = outboxPublish.payload();
+        if (isPayloadValid(spel)) {
+            payload = expressionParser.parseExpression(spel).getValue(context);
+        }
+        Objects.requireNonNull(payload, "payload cannot be null");
+        return payload;
+    }
+
+    private boolean isPayloadValid(String payload) {
+        return payload != null && !payload.isBlank() && !payload.equals("#result");
+    }
+
+    private Object resolveAggregateKey(OutboxPublish outboxPublish, EvaluationContext context) {
+        String spel = outboxPublish.aggregateKey();
+        if (spel == null || spel.isBlank()) {
+            return null;
+        }
+        Object aggregateKey = expressionParser.parseExpression(spel).getValue(context);
+        Objects.requireNonNull(aggregateKey, "aggregateKey cannot be null");
+        return aggregateKey;
     }
 }

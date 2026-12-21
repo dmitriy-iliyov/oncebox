@@ -29,8 +29,8 @@ public abstract class AbstractOutboxRepository implements OutboxRepository {
     public void save(OutboxEvent event) {
         String sql = """
             INSERT INTO outbox_events 
-            (id, status, event_type, payload_type, payload, retry_count)
-            VALUES (?, ?, ?, ?, ?, ?)
+            (id, status, event_type, aggregate_key, payload_type, payload, retry_count)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         """;
         jdbcTemplate.update(
                 sql,
@@ -38,9 +38,10 @@ public abstract class AbstractOutboxRepository implements OutboxRepository {
                     uuidHelper.setToPs(ps, 1, event.getId());
                     ps.setString(2, event.getStatus().name());
                     ps.setString(3, event.getEventType());
-                    ps.setString(4, event.getPayloadType());
-                    ps.setString(5, event.getPayload());
-                    ps.setInt(6, event.getRetryCount());
+                    ps.setString(4, event.getAggregateKey());
+                    ps.setString(5, event.getPayloadType());
+                    ps.setString(6, event.getPayload());
+                    ps.setInt(7, event.getRetryCount());
                 }
         );
     }
@@ -49,29 +50,7 @@ public abstract class AbstractOutboxRepository implements OutboxRepository {
     public void saveBatch(List<OutboxEvent> eventBatch) {
         String sql = """
             INSERT INTO outbox_events 
-            (id, status, event_type, payload_type, payload, retry_count)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """;
-        jdbcTemplate.batchUpdate(
-                sql,
-                eventBatch,
-                eventBatch.size(),
-                (ps, event) -> {
-                    uuidHelper.setToPs(ps, 1, event.getId());
-                    ps.setString(2, event.getStatus().name());
-                    ps.setString(3, event.getEventType());
-                    ps.setString(4, event.getPayloadType());
-                    ps.setString(5, event.getPayload());
-                    ps.setInt(6, event.getRetryCount());
-                }
-        );
-    }
-
-    @Override
-    public void saveBatchWithCreatedAt(List<OutboxEvent> eventBatch) {
-        String sql = """
-            INSERT INTO outbox_events 
-            (id, status, event_type, payload_type, payload, retry_count, created_at)
+            (id, status, event_type, aggregate_key, payload_type, payload, retry_count)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """;
         jdbcTemplate.batchUpdate(
@@ -82,10 +61,34 @@ public abstract class AbstractOutboxRepository implements OutboxRepository {
                     uuidHelper.setToPs(ps, 1, event.getId());
                     ps.setString(2, event.getStatus().name());
                     ps.setString(3, event.getEventType());
-                    ps.setString(4, event.getPayloadType());
-                    ps.setString(5, event.getPayload());
-                    ps.setInt(6, event.getRetryCount());
-                    setCreatedAt(ps, 7, Objects.requireNonNull(event.getCreatedAt(), "createdAt cannot be null"));
+                    ps.setString(4, event.getAggregateKey());
+                    ps.setString(5, event.getPayloadType());
+                    ps.setString(6, event.getPayload());
+                    ps.setInt(7, event.getRetryCount());
+                }
+        );
+    }
+
+    @Override
+    public void saveBatchWithCreatedAt(List<OutboxEvent> eventBatch) {
+        String sql = """
+            INSERT INTO outbox_events 
+            (id, status, event_type, aggregate_key, payload_type, payload, retry_count, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """;
+        jdbcTemplate.batchUpdate(
+                sql,
+                eventBatch,
+                eventBatch.size(),
+                (ps, event) -> {
+                    uuidHelper.setToPs(ps, 1, event.getId());
+                    ps.setString(2, event.getStatus().name());
+                    ps.setString(3, event.getEventType());
+                    ps.setString(4, event.getAggregateKey());
+                    ps.setString(5, event.getPayloadType());
+                    ps.setString(6, event.getPayload());
+                    ps.setInt(7, event.getRetryCount());
+                    setCreatedAt(ps, 8, Objects.requireNonNull(event.getCreatedAt(), "createdAt cannot be null"));
                 }
         );
     }

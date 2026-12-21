@@ -5,6 +5,7 @@ EXECUTE IMMEDIATE '
             status VARCHAR2(50) NOT NULL,
             dlq_status VARCHAR2(50) NOT NULL,
             event_type VARCHAR2(255) NOT NULL,
+            aggregate_key VARCHAR2(255 CHAR),
             payload_type VARCHAR2(255) NOT NULL,
             payload CLOB NOT NULL,
             retry_count INTEGER NOT NULL,

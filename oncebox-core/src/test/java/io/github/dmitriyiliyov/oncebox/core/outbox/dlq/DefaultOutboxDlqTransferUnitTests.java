@@ -124,12 +124,12 @@ public class DefaultOutboxDlqTransferUnitTests {
         UUID eventId = UUID.randomUUID();
 
         OutboxEvent event = new OutboxEvent(
-                eventId, EventStatus.FAILED, "type", "type", "{}", 1,
+                eventId, EventStatus.FAILED, "type", null, "type", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now()
         );
 
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                eventId, EventStatus.FAILED, "type", "type", "{}", 1,
+                eventId, EventStatus.FAILED, "type", null, "type", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.MOVED, Instant.now()
         );
 
@@ -154,12 +154,12 @@ public class DefaultOutboxDlqTransferUnitTests {
         int batchSize = 50;
 
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "t", "t", "{}", 1,
+                UUID.randomUUID(), EventStatus.FAILED, "t", null, "t", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now()
         );
 
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                event.getId(), EventStatus.FAILED, "t", "t", "{}", 1,
+                event.getId(), EventStatus.FAILED, "t", null, "t", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.MOVED, Instant.now()
         );
 
@@ -180,7 +180,7 @@ public class DefaultOutboxDlqTransferUnitTests {
         int batchSize = 50;
 
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "OrderCreated", "com.example.OrderCreatedEvent",
+                UUID.randomUUID(), EventStatus.FAILED, "OrderCreated", null, "com.example.OrderCreatedEvent",
                 "{\"orderId\":\"123\"}", 3, Instant.now(), Instant.now(), Instant.now()
         );
 
@@ -210,7 +210,7 @@ public class DefaultOutboxDlqTransferUnitTests {
         int batchSize = 50;
 
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "t", "t", "{}", 1,
+                UUID.randomUUID(), EventStatus.FAILED, "t", null, "t", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now()
         );
 
@@ -269,12 +269,12 @@ public class DefaultOutboxDlqTransferUnitTests {
         UUID eventId = UUID.randomUUID();
 
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                eventId, EventStatus.FAILED, "type", "type", "{}", 5,
+                eventId, EventStatus.FAILED, "type", null, "type", "{}", 5,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.TO_RETRY, Instant.now()
         );
 
         OutboxEvent outboxEvent = new OutboxEvent(
-                eventId, EventStatus.PENDING, "type", "type", "{}", -1,
+                eventId, EventStatus.PENDING, "type", null, "type", "{}", -1,
                 Instant.now(), Instant.now(), Instant.now()
         );
 
@@ -297,12 +297,12 @@ public class DefaultOutboxDlqTransferUnitTests {
         int batchSize = 50;
 
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "t", "t", "{}", 1,
+                UUID.randomUUID(), EventStatus.FAILED, "t", null, "t", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.TO_RETRY, Instant.now()
         );
 
         OutboxEvent outboxEvent = new OutboxEvent(
-                dlqEvent.getId(), EventStatus.PENDING, "t", "t", "{}", -1,
+                dlqEvent.getId(), EventStatus.PENDING, "t", null, "t", "{}", -1,
                 Instant.now(), Instant.now(), Instant.now()
         );
 
@@ -323,7 +323,7 @@ public class DefaultOutboxDlqTransferUnitTests {
         int batchSize = 50;
 
         OutboxDlqEvent dlqEvent = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "type", "type", "{}", 1,
+                UUID.randomUUID(), EventStatus.FAILED, "type", null, "type", "{}", 1,
                 Instant.now(), Instant.now(), Instant.now(), DlqStatus.TO_RETRY, Instant.now()
         );
 

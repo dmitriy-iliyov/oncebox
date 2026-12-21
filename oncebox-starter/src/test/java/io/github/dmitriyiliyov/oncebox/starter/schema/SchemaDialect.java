@@ -13,7 +13,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.JdbcDatabaseContainer;
 
 import javax.sql.DataSource;
+import java.nio.ByteBuffer;
 import java.util.List;
+import java.util.UUID;
 
 // One supported database: its container, its oncebox repositories and the table scripts of the previous release
 enum SchemaDialect {
@@ -112,6 +114,17 @@ enum SchemaDialect {
 
     String scriptSeparator() {
         return scriptSeparator;
+    }
+
+    // an id as the dialect's id column takes it: a uuid on PostgreSQL, 16 big-endian bytes on MySQL and Oracle
+    Object idParameter(UUID id) {
+        if (POSTGRESQL == this) {
+            return id;
+        }
+        return ByteBuffer.allocate(16)
+                .putLong(id.getMostSignificantBits())
+                .putLong(id.getLeastSignificantBits())
+                .array();
     }
 
     // one small pool per container, kept for the whole run like the container itself: a data source without a pool

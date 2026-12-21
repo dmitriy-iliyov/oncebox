@@ -85,7 +85,7 @@ class KafkaOutboxSenderIntegrationTests {
 
         OutboxEvent event = createEvent(eventId, "TEST_EVENT", payloadType, payloadJson);
 
-        SenderResult result = sender.sendEvents(TOPIC, List.of(event));
+        SenderResult result = sender.sendEvents(TOPIC, false, List.of(event));
 
         assertThat(result.processedIds()).containsExactly(eventId);
         assertThat(result.failedIds()).isEmpty();
@@ -105,6 +105,40 @@ class KafkaOutboxSenderIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT sendEvents() when not ordered should publish record without key even if event has aggregate key")
+    void sendEvents_whenNotOrdered_shouldPublishRecordWithoutKey() throws InterruptedException {
+        // given
+        UUID eventId = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        OutboxEvent event = new OutboxEvent(eventId, "TEST_EVENT", "order-1", DummyPayload.class.getName(), "{}");
+
+        // when
+        SenderResult result = sender.sendEvents(TOPIC, false, List.of(event));
+
+        // then
+        assertThat(result.processedIds()).containsExactly(eventId);
+        ConsumerRecord<String, Object> received = receiver.pollForEventId(eventId, 10, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.key()).isNull();
+    }
+
+    @Test
+    @DisplayName("IT sendEvents() when ordered should publish record keyed by the event's aggregate key")
+    void sendEvents_whenOrdered_shouldPublishRecordKeyedByAggregateKey() throws InterruptedException {
+        // given
+        UUID eventId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        OutboxEvent event = new OutboxEvent(eventId, "TEST_EVENT", "order-1", DummyPayload.class.getName(), "{}");
+
+        // when
+        SenderResult result = sender.sendEvents(TOPIC, true, List.of(event));
+
+        // then
+        assertThat(result.processedIds()).containsExactly(eventId);
+        ConsumerRecord<String, Object> received = receiver.pollForEventId(eventId, 10, TimeUnit.SECONDS);
+        assertThat(received).isNotNull();
+        assertThat(received.key()).isEqualTo("order-1");
+    }
+
+    @Test
     @DisplayName("CT sendEvents() concurrent batches from multiple threads should all be processed")
     void sendEvents_concurrentBatches_allProcessed() throws Exception {
         int threads = 10;
@@ -121,7 +155,7 @@ class KafkaOutboxSenderIntegrationTests {
                                     "{\"testField\":\"t" + i + "j" + j + "\"}"
                             ))
                             .toList();
-                    return sender.sendEvents(TOPIC, events);
+                    return sender.sendEvents(TOPIC, false, events);
                 })
                 .toList();
 
@@ -154,7 +188,7 @@ class KafkaOutboxSenderIntegrationTests {
             allIds.add(id);
             OutboxEvent event = createEvent(id, "TEST_EVENT", DummyPayload.class.getName(),
                     "{\"testField\":\"msg" + i + "\"}");
-            tasks.add(() -> sender.sendEvents(TOPIC, List.of(event)));
+            tasks.add(() -> sender.sendEvents(TOPIC, false, List.of(event)));
         }
 
         List<Future<SenderResult>> futures = pool.invokeAll(tasks);
@@ -172,7 +206,7 @@ class KafkaOutboxSenderIntegrationTests {
 
     private OutboxEvent createEvent(UUID id, String eventType, String payloadType, String payload) {
         Instant now = Instant.now();
-        return new OutboxEvent(id, EventStatus.PENDING, eventType, payloadType, payload, 0, now, now, now);
+        return new OutboxEvent(id, EventStatus.PENDING, eventType, null, payloadType, payload, 0, now, now, now);
     }
 
     @TestConfiguration

@@ -69,8 +69,15 @@ public class OutboxAutoConfiguration {
     }
 
     @Bean
-    public OutboxPublisher outboxPublisher(OutboxSerializer serializer, OutboxManager manager) {
-        return new DefaultOutboxPublisher(outboxProperties, serializer, manager);
+    @ConditionalOnMissingBean
+    public EventOrderChecker outboxEventOrderChecker() {
+        return new DefaultEventOrderChecker();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public OutboxPublisher outboxPublisher(EventOrderChecker orderChecker, OutboxSerializer serializer, OutboxManager manager) {
+        return new DefaultOutboxPublisher(outboxProperties, orderChecker, serializer, manager);
     }
 
     @Bean

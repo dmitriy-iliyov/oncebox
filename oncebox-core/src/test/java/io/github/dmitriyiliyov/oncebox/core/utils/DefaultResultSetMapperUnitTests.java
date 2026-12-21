@@ -4,7 +4,6 @@ import io.github.dmitriyiliyov.oncebox.core.outbox.EventStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.DlqStatus;
 import io.github.dmitriyiliyov.oncebox.core.outbox.dlq.OutboxDlqEvent;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,94 +22,105 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class DefaultResultSetMapperUnitTests {
 
+    private static final UUID ID = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    private static final Instant NEXT_RETRY_AT = Instant.parse("2026-09-25T10:00:00Z");
+    private static final Instant CREATED_AT = Instant.parse("2026-09-25T09:00:00Z");
+    private static final Instant UPDATED_AT = Instant.parse("2026-09-25T09:30:00Z");
+    private static final Instant MOVED_AT = Instant.parse("2026-09-25T11:00:00Z");
+
     @Mock
-    private ResultSet rs;
+    ResultSet rs;
 
-    private DefaultResultSetMapper mapper;
+    final DefaultResultSetMapper tested = new DefaultResultSetMapper();
 
-    @BeforeEach
-    void setUp() {
-        mapper = new DefaultResultSetMapper();
+    @Test
+    @DisplayName("UT toEvent() should map every column of the row, the aggregate key included")
+    void toEvent_whenRowIsRead_shouldMapEveryColumn() throws SQLException {
+        // given
+        givenEventRow(EventStatus.PENDING, "order-1");
+
+        // when
+        OutboxEvent result = tested.toEvent(rs);
+
+        // then
+        assertThat(result.getId()).isEqualTo(ID);
+        assertThat(result.getStatus()).isEqualTo(EventStatus.PENDING);
+        assertThat(result.getEventType()).isEqualTo("order-created");
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
+        assertThat(result.getPayloadType()).isEqualTo("com.example.OrderCreated");
+        assertThat(result.getPayload()).isEqualTo("{}");
+        assertThat(result.getRetryCount()).isEqualTo(2);
+        assertThat(result.getNextRetryAt()).isEqualTo(NEXT_RETRY_AT);
+        assertThat(result.getCreatedAt()).isEqualTo(CREATED_AT);
+        assertThat(result.getUpdatedAt()).isEqualTo(UPDATED_AT);
     }
 
     @Test
-    @DisplayName("UT toEvent() should map ResultSet to OutboxEvent correctly")
-    void toEvent_shouldMapResultSetToOutboxEventCorrectly() throws SQLException {
+    @DisplayName("UT toEvent() when the aggregate key is NULL should read it back as null")
+    void toEvent_whenAggregateKeyIsNull_shouldReadItAsNull() throws SQLException {
         // given
-        UUID id = UUID.randomUUID();
-        EventStatus status = EventStatus.PENDING;
-        String eventType = "test-event";
-        String payloadType = "test-payload";
-        String payload = "{}";
-        int retryCount = 0;
-        Instant now = Instant.now();
-        Timestamp timestamp = Timestamp.from(now);
-
-        when(rs.getObject("id", UUID.class)).thenReturn(id);
-        when(rs.getString("status")).thenReturn(status.name());
-        when(rs.getString("event_type")).thenReturn(eventType);
-        when(rs.getString("payload_type")).thenReturn(payloadType);
-        when(rs.getString("payload")).thenReturn(payload);
-        when(rs.getInt("retry_count")).thenReturn(retryCount);
-        when(rs.getTimestamp("next_retry_at")).thenReturn(timestamp);
-        when(rs.getTimestamp("created_at")).thenReturn(timestamp);
-        when(rs.getTimestamp("updated_at")).thenReturn(timestamp);
+        givenEventRow(EventStatus.PENDING, null);
 
         // when
-        OutboxEvent result = mapper.toEvent(rs);
+        OutboxEvent result = tested.toEvent(rs);
 
         // then
-        assertThat(result.getId()).isEqualTo(id);
-        assertThat(result.getStatus()).isEqualTo(status);
-        assertThat(result.getEventType()).isEqualTo(eventType);
-        assertThat(result.getPayloadType()).isEqualTo(payloadType);
-        assertThat(result.getPayload()).isEqualTo(payload);
-        assertThat(result.getRetryCount()).isEqualTo(retryCount);
-        assertThat(result.getNextRetryAt()).isEqualTo(now);
-        assertThat(result.getCreatedAt()).isEqualTo(now);
-        assertThat(result.getUpdatedAt()).isEqualTo(now);
+        assertThat(result.getAggregateKey()).isNull();
+        assertThat(result.getPayloadType()).isEqualTo("com.example.OrderCreated");
     }
 
     @Test
-    @DisplayName("UT toDlqEvent() should map ResultSet to OutboxDlqEvent correctly")
-    void toDlqEvent_shouldMapResultSetToOutboxDlqEventCorrectly() throws SQLException {
+    @DisplayName("UT toDlqEvent() should map every column of the row, the aggregate key included")
+    void toDlqEvent_whenRowIsRead_shouldMapEveryColumn() throws SQLException {
         // given
-        UUID id = UUID.randomUUID();
-        EventStatus status = EventStatus.FAILED;
-        String eventType = "test-event";
-        String payloadType = "test-payload";
-        String payload = "{}";
-        int retryCount = 3;
-        Instant now = Instant.now();
-        Timestamp timestamp = Timestamp.from(now);
-        DlqStatus dlqStatus = DlqStatus.MOVED;
-
-        when(rs.getObject("id", UUID.class)).thenReturn(id);
-        when(rs.getString("status")).thenReturn(status.name());
-        when(rs.getString("event_type")).thenReturn(eventType);
-        when(rs.getString("payload_type")).thenReturn(payloadType);
-        when(rs.getString("payload")).thenReturn(payload);
-        when(rs.getInt("retry_count")).thenReturn(retryCount);
-        when(rs.getTimestamp("next_retry_at")).thenReturn(timestamp);
-        when(rs.getTimestamp("created_at")).thenReturn(timestamp);
-        when(rs.getTimestamp("updated_at")).thenReturn(timestamp);
-        when(rs.getString("dlq_status")).thenReturn(dlqStatus.name());
-        when(rs.getTimestamp("moved_at")).thenReturn(timestamp);
+        givenEventRow(EventStatus.FAILED, "order-1");
+        when(rs.getString("dlq_status")).thenReturn(DlqStatus.MOVED.name());
+        when(rs.getTimestamp("moved_at")).thenReturn(Timestamp.from(MOVED_AT));
 
         // when
-        OutboxDlqEvent result = mapper.toDlqEvent(rs);
+        OutboxDlqEvent result = tested.toDlqEvent(rs);
 
         // then
-        assertThat(result.getId()).isEqualTo(id);
-        assertThat(result.getStatus()).isEqualTo(status);
-        assertThat(result.getEventType()).isEqualTo(eventType);
-        assertThat(result.getPayloadType()).isEqualTo(payloadType);
-        assertThat(result.getPayload()).isEqualTo(payload);
-        assertThat(result.getRetryCount()).isEqualTo(retryCount);
-        assertThat(result.getNextRetryAt()).isEqualTo(now);
-        assertThat(result.getCreatedAt()).isEqualTo(now);
-        assertThat(result.getUpdatedAt()).isEqualTo(now);
-        assertThat(result.getDlqStatus()).isEqualTo(dlqStatus);
-        assertThat(result.getMovedAt()).isEqualTo(now);
+        assertThat(result.getId()).isEqualTo(ID);
+        assertThat(result.getStatus()).isEqualTo(EventStatus.FAILED);
+        assertThat(result.getEventType()).isEqualTo("order-created");
+        assertThat(result.getAggregateKey()).isEqualTo("order-1");
+        assertThat(result.getPayloadType()).isEqualTo("com.example.OrderCreated");
+        assertThat(result.getPayload()).isEqualTo("{}");
+        assertThat(result.getRetryCount()).isEqualTo(2);
+        assertThat(result.getNextRetryAt()).isEqualTo(NEXT_RETRY_AT);
+        assertThat(result.getCreatedAt()).isEqualTo(CREATED_AT);
+        assertThat(result.getUpdatedAt()).isEqualTo(UPDATED_AT);
+        assertThat(result.getDlqStatus()).isEqualTo(DlqStatus.MOVED);
+        assertThat(result.getMovedAt()).isEqualTo(MOVED_AT);
+    }
+
+    @Test
+    @DisplayName("UT toDlqEvent() when the aggregate key is NULL should read it back as null")
+    void toDlqEvent_whenAggregateKeyIsNull_shouldReadItAsNull() throws SQLException {
+        // given
+        givenEventRow(EventStatus.FAILED, null);
+        when(rs.getString("dlq_status")).thenReturn(DlqStatus.MOVED.name());
+        when(rs.getTimestamp("moved_at")).thenReturn(Timestamp.from(MOVED_AT));
+
+        // when
+        OutboxDlqEvent result = tested.toDlqEvent(rs);
+
+        // then
+        assertThat(result.getAggregateKey()).isNull();
+        assertThat(result.getPayloadType()).isEqualTo("com.example.OrderCreated");
+    }
+
+    private void givenEventRow(EventStatus status, String aggregateKey) throws SQLException {
+        when(rs.getObject("id", UUID.class)).thenReturn(ID);
+        when(rs.getString("status")).thenReturn(status.name());
+        when(rs.getString("event_type")).thenReturn("order-created");
+        when(rs.getString("aggregate_key")).thenReturn(aggregateKey);
+        when(rs.getString("payload_type")).thenReturn("com.example.OrderCreated");
+        when(rs.getString("payload")).thenReturn("{}");
+        when(rs.getInt("retry_count")).thenReturn(2);
+        when(rs.getTimestamp("next_retry_at")).thenReturn(Timestamp.from(NEXT_RETRY_AT));
+        when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(CREATED_AT));
+        when(rs.getTimestamp("updated_at")).thenReturn(Timestamp.from(UPDATED_AT));
     }
 }

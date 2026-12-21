@@ -105,9 +105,16 @@ class MySqlOutboxAutoConfigurationIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT should register OutboxPublishAspect bean")
-    void shouldRegisterOutboxPublishAspect() {
-        verifier.shouldRegisterOutboxPublishAspect();
+    @DisplayName("IT context() when AspectJ is on the classpath should register OutboxPublishAdvisor and the default"
+            + " OutboxPublishInterceptor")
+    void context_whenAspectJIsOnClasspath_shouldRegisterOutboxPublishAdvisorAndDefaultInterceptor() {
+        verifier.context_whenAspectJIsOnClasspath_shouldRegisterOutboxPublishAdvisorAndDefaultInterceptor();
+    }
+
+    @Test
+    @DisplayName("IT context() when started should register the default EventOrderChecker")
+    void context_whenStarted_shouldRegisterDefaultEventOrderChecker() {
+        verifier.context_whenStarted_shouldRegisterDefaultEventOrderChecker();
     }
 
     @Test
@@ -156,6 +163,30 @@ class MySqlOutboxAutoConfigurationIntegrationTests {
     @DisplayName("IT should not register duplicate OutboxSerializer when custom bean provided")
     void shouldNotRegisterOutboxSerializer_whenCustomBeanProvided() {
         verifier.shouldNotRegisterOutboxSerializer_whenCustomBeanProvided();
+    }
+
+    @Test
+    @DisplayName("IT should not register the default EventOrderChecker when custom bean provided")
+    void shouldNotRegisterEventOrderChecker_whenCustomBeanProvided() {
+        verifier.shouldNotRegisterEventOrderChecker_whenCustomBeanProvided();
+    }
+
+    @Test
+    @DisplayName("IT should not register the default OutboxPublisher when custom bean provided")
+    void shouldNotRegisterOutboxPublisher_whenCustomBeanProvided() {
+        verifier.shouldNotRegisterOutboxPublisher_whenCustomBeanProvided();
+    }
+
+    @Test
+    @DisplayName("IT should not register the default OutboxPublishInterceptor when custom bean provided")
+    void shouldNotRegisterOutboxPublishInterceptor_whenCustomBeanProvided() {
+        verifier.shouldNotRegisterOutboxPublishInterceptor_whenCustomBeanProvided();
+    }
+
+    @Test
+    @DisplayName("IT should not register the default OutboxPublishAdvisor when custom bean provided")
+    void shouldNotRegisterOutboxPublishAdvisor_whenCustomBeanProvided() {
+        verifier.shouldNotRegisterOutboxPublishAdvisor_whenCustomBeanProvided();
     }
 
     @Test

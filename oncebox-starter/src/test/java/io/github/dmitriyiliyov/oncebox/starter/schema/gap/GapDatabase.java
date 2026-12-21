@@ -83,7 +83,7 @@ final class GapDatabase {
             shape.add(primaryKey(metaData, catalog, schema, actual));
             shape.addAll(GapDialect.POSTGRESQL == dialect
                     ? postgreSqlIndexes(connection, schema, actual)
-                    : indexes(metaData, catalog, schema, actual));
+                    : indexes(connection, metaData, catalog, schema, actual));
             return shape;
         });
     }
@@ -108,15 +108,18 @@ final class GapDatabase {
         return tables().getOrDefault(table.toLowerCase(Locale.ROOT), table);
     }
 
-    private static List<String> columns(DatabaseMetaData metaData, String catalog, String schema, String table)
+    // by column name, not by position: PostgreSQL and Oracle add a column only at the end of a table, so a column a
+    // later script adds stands elsewhere than in a table created whole, and the repositories address columns by name
+    private static Collection<String> columns(DatabaseMetaData metaData, String catalog, String schema, String table)
             throws SQLException {
-        Map<Integer, String> columns = new TreeMap<>();
+        Map<String, String> columns = new TreeMap<>();
         try (ResultSet rs = metaData.getColumns(catalog, schema, table, "%")) {
             while (rs.next()) {
                 // Oracle hands COLUMN_DEF out as a LONG stream, readable once
                 String columnDefault = rs.getString("COLUMN_DEF");
-                columns.put(rs.getInt("ORDINAL_POSITION"), "column %s %s(%s) nullable=%s default=%s".formatted(
-                        rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT),
+                String name = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
+                columns.put(name, "column %s %s(%s) nullable=%s default=%s".formatted(
+                        name,
                         rs.getString("TYPE_NAME"),
                         rs.getString("COLUMN_SIZE"),
                         rs.getString("IS_NULLABLE"),
@@ -124,7 +127,7 @@ final class GapDatabase {
                 ));
             }
         }
-        return new ArrayList<>(columns.values());
+        return columns.values();
     }
 
     private static String primaryKey(DatabaseMetaData metaData, String catalog, String schema, String table)
@@ -138,8 +141,11 @@ final class GapDatabase {
         return "primary key " + columns.values();
     }
 
-    private static Set<String> indexes(DatabaseMetaData metaData, String catalog, String schema, String table)
-            throws SQLException {
+    private Set<String> indexes(Connection connection,
+                                DatabaseMetaData metaData,
+                                String catalog,
+                                String schema,
+                                String table) throws SQLException {
         Map<String, Map<Integer, String>> columnsByIndex = new TreeMap<>();
         Map<String, String> headerByIndex = new TreeMap<>();
         try (ResultSet rs = metaData.getIndexInfo(catalog, schema, table, false, true)) {
@@ -159,9 +165,43 @@ final class GapDatabase {
                                 "%s %s".formatted(rs.getString("COLUMN_NAME"), rs.getString("ASC_OR_DESC")));
             }
         }
+        if (GapDialect.ORACLE == dialect) {
+            replaceOracleHiddenColumns(connection, table, columnsByIndex);
+        }
         Set<String> indexes = new TreeSet<>();
         headerByIndex.forEach((name, header) -> indexes.add(header + " " + columnsByIndex.get(name).values()));
         return indexes;
+    }
+
+    // Oracle indexes a TIMESTAMP WITH TIME ZONE column through a hidden column SYS_NC<n>$ numbered by the table's
+    // column count when the index is created: a column added before or after the index moves n. The expression the
+    // hidden column stands for is what the index is on.
+    private static void replaceOracleHiddenColumns(Connection connection,
+                                                   String table,
+                                                   Map<String, Map<Integer, String>> columnsByIndex)
+            throws SQLException {
+        String sql = """
+                SELECT column_expression FROM user_ind_expressions
+                WHERE table_name = ? AND LOWER(index_name) = ? AND column_position = ?
+                """;
+        for (Map.Entry<String, Map<Integer, String>> index : columnsByIndex.entrySet()) {
+            for (Map.Entry<Integer, String> column : index.getValue().entrySet()) {
+                if (!column.getValue().matches("^SYS_NC\\d+\\$ .*")) {
+                    continue;
+                }
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    ps.setString(1, table);
+                    ps.setString(2, index.getKey());
+                    ps.setInt(3, column.getKey());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            String order = column.getValue().substring(column.getValue().indexOf(' '));
+                            column.setValue(rs.getString(1) + order);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // the driver reports neither the place of nulls nor the access method, and an included column looks like a key one;

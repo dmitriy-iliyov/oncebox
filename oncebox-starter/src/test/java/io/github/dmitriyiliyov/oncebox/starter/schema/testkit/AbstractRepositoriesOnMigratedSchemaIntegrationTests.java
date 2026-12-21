@@ -87,6 +87,12 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT OutboxRepository.save() when the event has no aggregate key should read it back as null")
+    void outboxSave_whenEventHasNoAggregateKey_shouldReadBackNull() {
+        inRolledBackTransaction(outbox::save_whenEventHasNoAggregateKey_shouldReadBackNull);
+    }
+
+    @Test
     @DisplayName("IT OutboxRepository.save() when the event is new should leave every time to the database")
     void outboxSave_whenEventIsNew_shouldLeaveEveryTimeToDatabase() {
         inRolledBackTransaction(outbox::save_whenEventIsNew_shouldLeaveEveryTimeToDatabase);
@@ -96,6 +102,13 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
     @DisplayName("IT OutboxRepository.saveBatch() should persist all events")
     void outboxSaveBatch_multipleEvents_allPersisted() {
         inRolledBackTransaction(outbox::saveBatch_multipleEvents_allPersisted);
+    }
+
+    @Test
+    @DisplayName("IT OutboxRepository.saveBatch() when events have different aggregate keys should keep each event's"
+            + " key")
+    void outboxSaveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        inRolledBackTransaction(outbox::saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey);
     }
 
     @Test
@@ -126,6 +139,14 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT OutboxRepository.saveBatchWithCreatedAt() when events have different aggregate keys should keep"
+            + " each event's key")
+    void outboxSaveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        inRolledBackTransaction(
+                outbox::saveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey);
+    }
+
+    @Test
     @DisplayName("IT OutboxRepository.saveBatchWithCreatedAt() when the batch is empty should not throw")
     void outboxSaveBatchWithCreatedAt_whenBatchIsEmpty_shouldNotThrow() {
         inRolledBackTransaction(outbox::saveBatchWithCreatedAt_whenBatchIsEmpty_shouldNotThrow);
@@ -150,6 +171,13 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
     @DisplayName("IT OutboxRepository.updateBatchStatusByLockToken() to PENDING should update all")
     void outboxUpdateBatchStatus_toPending_updatesAll() {
         inRolledBackTransaction(outbox::updateBatchStatus_toPending_updatesAll);
+    }
+
+    @Test
+    @DisplayName("IT OutboxRepository.updateBatchStatusByLockToken() when returned to PENDING should keep the retry"
+            + " count and next_retry_at")
+    void outboxUpdateBatchStatus_whenReturnedToPending_shouldKeepRetryCountAndNextRetryAt() {
+        inRolledBackTransaction(outbox::updateBatchStatus_whenReturnedToPending_shouldKeepRetryCountAndNextRetryAt);
     }
 
     @Test
@@ -342,6 +370,19 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
     @DisplayName("IT OutboxDlqRepository.saveBatch() with single event should persist correctly")
     void dlqSaveBatch_singleEvent_persistedCorrectly() {
         inRolledBackTransaction(dlq::saveBatch_singleEvent_persistedCorrectly);
+    }
+
+    @Test
+    @DisplayName("IT OutboxDlqRepository.saveBatch() when the event has no aggregate key should read it back as null")
+    void dlqSaveBatch_whenEventHasNoAggregateKey_shouldReadBackNull() {
+        inRolledBackTransaction(dlq::saveBatch_whenEventHasNoAggregateKey_shouldReadBackNull);
+    }
+
+    @Test
+    @DisplayName("IT OutboxDlqRepository.saveBatch() when events have different aggregate keys should keep each event's"
+            + " key")
+    void dlqSaveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        inRolledBackTransaction(dlq::saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey);
     }
 
     @Test

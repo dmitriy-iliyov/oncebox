@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -81,6 +82,23 @@ class OracleOutboxRepositoryIntegrationTests extends BaseOracleIntegrationTests 
     @Test @DisplayName("IT deleteBatchByStatusOlderThan() should delete only the old events of that status")
     void deleteBatchByStatusOlderThan_whenSomeEventsAreOld_shouldDeleteOnlyOldOfThatStatus() { delegate.deleteBatchByStatusOlderThan_whenSomeEventsAreOld_shouldDeleteOnlyOldOfThatStatus(); }
 
+    @Test
+    @DisplayName("IT deleteBatchByStatusOlderThan() when nothing is old enough should return zero and delete nothing")
+    void deleteBatchByStatusOlderThan_whenNothingIsOldEnough_shouldReturnZeroAndDeleteNothing() {
+        // given
+        OutboxEvent processed = delegate.buildEvent(EventStatus.PROCESSED);
+        repository.save(processed);
+
+        // when
+        int deleted = repository.deleteBatchByStatusOlderThan(EventStatus.PROCESSED, Duration.ofHours(1), 10);
+
+        // then
+        assertThat(deleted).isZero();
+        assertThat(repository.findAndLockBatchByStatus(EventStatus.PROCESSED, 10, EventStatus.IN_PROCESS))
+                .extracting(OutboxEvent::getId)
+                .containsExactly(processed.getId());
+    }
+
     @Test @DisplayName("IT deleteBatchByStatusOlderThan() should delete at most batchSize events")
     void deleteBatchByStatusOlderThan_whenMoreEventsAreOld_shouldDeleteAtMostBatchSize() { delegate.deleteBatchByStatusOlderThan_whenMoreEventsAreOld_shouldDeleteAtMostBatchSize(); }
 
@@ -89,6 +107,33 @@ class OracleOutboxRepositoryIntegrationTests extends BaseOracleIntegrationTests 
 
     @Test @DisplayName("IT saveBatch() should persist all events")
     void saveBatch_multipleEvents_allPersisted() { delegate.saveBatch_multipleEvents_allPersisted(); }
+
+    @Test @DisplayName("IT save() when the event has no aggregate key should read back null")
+    void save_whenEventHasNoAggregateKey_shouldReadBackNull() { delegate.save_whenEventHasNoAggregateKey_shouldReadBackNull(); }
+
+    @Test @DisplayName("IT saveBatch() when events have different aggregate keys should keep each event's key")
+    void saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() { delegate.saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey(); }
+
+    @Test @DisplayName("IT saveBatchWithCreatedAt() when events have different aggregate keys should keep each event's key")
+    void saveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() { delegate.saveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey(); }
+
+    @Test
+    @DisplayName("IT save() when the aggregate key is of max length in multi-byte characters should read it back")
+    void save_whenAggregateKeyIsOfMaxLengthInMultiByteCharacters_shouldReadItBack() {
+        // given
+        String eventType = "keyed-" + UUID.randomUUID();
+        // two bytes per character in AL32UTF8: within the 255 characters of the column, past 255 bytes
+        String aggregateKey = "ж".repeat(255);
+        OutboxEvent event = new OutboxEvent(UUID.randomUUID(), eventType, aggregateKey, "io.example.OrderCreated", "{}");
+
+        // when
+        repository.save(event);
+
+        // then
+        assertThat(repository.findAndLockBatchByEventTypeAndStatus(
+                eventType, EventStatus.PENDING, 10, UUID.randomUUID(), EventStatus.IN_PROCESS
+        )).singleElement().extracting(OutboxEvent::getAggregateKey).isEqualTo(aggregateKey);
+    }
 
     @Test @DisplayName("IT saveBatch() with empty list should not throw")
     void saveBatch_emptyList_doesNotThrow() { delegate.saveBatch_emptyList_doesNotThrow(); }

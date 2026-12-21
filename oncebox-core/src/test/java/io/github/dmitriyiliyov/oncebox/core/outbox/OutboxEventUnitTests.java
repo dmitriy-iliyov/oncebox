@@ -21,7 +21,7 @@ class OutboxEventUnitTests {
     @Test
     @DisplayName("UT constructor when id is null should throw NullPointerException")
     void constructor_whenIdIsNull_shouldThrowNullPointerException() {
-        assertThatThrownBy(() -> new OutboxEvent(null, EventStatus.PENDING, "TYPE", "JSON", "{}", 0,
+        assertThatThrownBy(() -> new OutboxEvent(null, EventStatus.PENDING, "TYPE", null, "JSON", "{}", 0,
                 NEXT_RETRY_AT, CREATED_AT, UPDATED_AT))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("id cannot be null");
@@ -39,6 +39,32 @@ class OutboxEventUnitTests {
         assertThat(tested.getCreatedAt()).isNull();
         assertThat(tested.getUpdatedAt()).isNull();
         assertThat(tested.getRetryDelay()).isNull();
+    }
+
+    @Test
+    @DisplayName("UT constructor of a new event without a key should leave the aggregate key empty")
+    void constructor_whenEventIsNewWithoutKey_shouldHaveNoAggregateKey() {
+        // when
+        OutboxEvent tested = new OutboxEvent(ID, "TYPE", "JSON", "{}");
+
+        // then
+        assertThat(tested.getAggregateKey()).isNull();
+    }
+
+    @Test
+    @DisplayName("UT constructor of a new event with a key should make it pending with the key and no times")
+    void constructor_whenEventIsNewWithKey_shouldBePendingWithKeyAndWithoutTimes() {
+        // when
+        OutboxEvent tested = new OutboxEvent(ID, "TYPE", "order-1", "JSON", "{}");
+
+        // then
+        assertThat(tested.getAggregateKey()).isEqualTo("order-1");
+        assertThat(tested.getEventType()).isEqualTo("TYPE");
+        assertThat(tested.getPayloadType()).isEqualTo("JSON");
+        assertThat(tested.getStatus()).isEqualTo(EventStatus.PENDING);
+        assertThat(tested.getNextRetryAt()).isNull();
+        assertThat(tested.getCreatedAt()).isNull();
+        assertThat(tested.getUpdatedAt()).isNull();
     }
 
     @Test
@@ -80,7 +106,7 @@ class OutboxEventUnitTests {
     void equals_whenIdsAreEqual_shouldBeTrueWhateverOtherFields() {
         // given
         OutboxEvent tested = new OutboxEvent(ID, "TYPE1", "JSON", "{}");
-        OutboxEvent other = new OutboxEvent(ID, EventStatus.FAILED, "TYPE2", "XML", "<xml/>", 2,
+        OutboxEvent other = new OutboxEvent(ID, EventStatus.FAILED, "TYPE2", null, "XML", "<xml/>", 2,
                 NEXT_RETRY_AT, CREATED_AT, UPDATED_AT);
 
         // when / then
@@ -111,7 +137,7 @@ class OutboxEventUnitTests {
     }
 
     private OutboxEvent storedEvent() {
-        return new OutboxEvent(ID, EventStatus.IN_PROCESS, "TYPE", "JSON", "{}", 1,
+        return new OutboxEvent(ID, EventStatus.IN_PROCESS, "TYPE", "order-1", "JSON", "{}", 1,
                 NEXT_RETRY_AT, CREATED_AT, UPDATED_AT);
     }
 }

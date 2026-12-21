@@ -138,7 +138,7 @@ class RabbitOutboxSenderBlockedConnectionIntegrationTests {
     }
 
     private SenderResult send(List<OutboxEvent> events) throws Exception {
-        Future<SenderResult> result = sending.submit(() -> tested.sendEvents(EXCHANGE, events));
+        Future<SenderResult> result = sending.submit(() -> tested.sendEvents(EXCHANGE, false, events));
         return result.get(RETURN_SECONDS, TimeUnit.SECONDS);
     }
 

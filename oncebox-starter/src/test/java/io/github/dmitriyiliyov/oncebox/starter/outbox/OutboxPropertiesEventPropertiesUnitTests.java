@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -325,6 +326,58 @@ public class OutboxPropertiesEventPropertiesUnitTests {
         // then
         assertNotEquals(event1, event2);
         assertNotEquals(event1.hashCode(), event2.hashCode());
+    }
+
+    @Test
+    @DisplayName("UT EventProperties.equals() when only ordered differs should return false")
+    void equals_whenOnlyOrderedDiffers_shouldReturnFalse() {
+        // given
+        OutboxProperties.EventProperties ordered = new OutboxProperties.EventProperties();
+        ordered.setEventType("order-created");
+        ordered.setTopic("orders");
+        ordered.setOrdered(true);
+        OutboxProperties.EventProperties unordered = new OutboxProperties.EventProperties();
+        unordered.setEventType("order-created");
+        unordered.setTopic("orders");
+
+        // when / then
+        assertThat(ordered).isNotEqualTo(unordered);
+        assertThat(ordered.hashCode()).isNotEqualTo(unordered.hashCode());
+    }
+
+    @Test
+    @DisplayName("UT isOrdered() when ordered is not set should return false")
+    void isOrdered_whenNotSet_shouldReturnFalse() {
+        // given
+        OutboxProperties.EventProperties tested = new OutboxProperties.EventProperties();
+        tested.setEventType("order-created");
+        tested.setTopic("orders");
+        OutboxProperties.EventProperties.Defaults defaults = new OutboxProperties.EventProperties.Defaults();
+        defaults.applyDefaults();
+
+        // when
+        tested.applyDefaults(defaults);
+
+        // then
+        assertThat(tested.isOrdered()).isFalse();
+    }
+
+    @Test
+    @DisplayName("UT applyDefaults() when ordered is set should keep it")
+    void applyDefaults_whenOrderedIsSet_shouldKeepIt() {
+        // given
+        OutboxProperties.EventProperties tested = new OutboxProperties.EventProperties();
+        tested.setEventType("order-created");
+        tested.setTopic("orders");
+        tested.setOrdered(true);
+        OutboxProperties.EventProperties.Defaults defaults = new OutboxProperties.EventProperties.Defaults();
+        defaults.applyDefaults();
+
+        // when
+        tested.applyDefaults(defaults);
+
+        // then
+        assertThat(tested.isOrdered()).isTrue();
     }
 
     @Test

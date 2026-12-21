@@ -28,19 +28,21 @@ class OnceboxAutoConfigurationRegistrationIntegrationTests {
         // then
         assertThat(tested.namesOf(OutboxPublisher.class)).containsExactly("outboxPublisher");
         assertThat(tested.namesOf(OutboxSender.class)).containsExactly("kafkaOutboxSender");
-        assertThat(tested.contains("outboxPublishAspect")).isTrue();
+        assertThat(tested.contains("outboxPublishAdvisor")).isTrue();
+        assertThat(tested.contains("outboxPublishInterceptor")).isTrue();
     }
 
     @Test
-    @DisplayName("IT context() when AspectJ is not on the classpath should register the outbox without the publish aspect")
-    void context_whenAspectJIsNotOnClasspath_shouldRegisterOutboxWithoutPublishAspect() {
+    @DisplayName("IT context() when AspectJ is not on the classpath should register the outbox without the publish advisor")
+    void context_whenAspectJIsNotOnClasspath_shouldRegisterOutboxWithoutPublishAdvisor() {
         // when
         RegisteredBeans tested = RegisteredBeans.withoutClasses(PlainApplication.class, Aspect.class);
 
         // then
         assertThat(tested.startupFailure()).isNull();
         assertThat(tested.namesOf(OutboxPublisher.class)).containsExactly("outboxPublisher");
-        assertThat(tested.contains("outboxPublishAspect")).isFalse();
+        assertThat(tested.contains("outboxPublishAdvisor")).isFalse();
+        assertThat(tested.contains("outboxPublishInterceptor")).isFalse();
     }
 
     @Test

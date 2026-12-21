@@ -42,7 +42,7 @@ public class OutboxDlqRepositoryVerifier {
         Instant updatedAt = Instant.parse("2026-01-01T10:01:00Z");
         Instant nextRetryAt = Instant.parse("2026-01-01T10:05:00Z");
         OutboxDlqEvent event = OutboxDlqEvent.moved(new OutboxEvent(UUID.randomUUID(), EventStatus.FAILED,
-                "ORDER_CREATED", "io.example.OrderCreated", "{}", 3, nextRetryAt, createdAt, updatedAt));
+                "ORDER_CREATED", null, "io.example.OrderCreated", "{}", 3, nextRetryAt, createdAt, updatedAt));
 
         repository.saveBatch(List.of(event));
 
@@ -60,7 +60,7 @@ public class OutboxDlqRepositoryVerifier {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
             OutboxDlqEvent event = OutboxDlqEvent.moved(new OutboxEvent(UUID.randomUUID(), EventStatus.FAILED,
-                    "ORDER_CREATED", "io.example.OrderCreated", "{}", 3, createdAt, createdAt, createdAt));
+                    "ORDER_CREATED", null, "io.example.OrderCreated", "{}", 3, createdAt, createdAt, createdAt));
             repository.saveBatch(List.of(event));
 
             TimeZone.setDefault(TimeZone.getTimeZone("GMT+03:00"));
@@ -73,7 +73,7 @@ public class OutboxDlqRepositoryVerifier {
     }
 
     public void saveBatch_singleEvent_persistedCorrectly() {
-        OutboxDlqEvent event = buildEvent(DlqStatus.MOVED);
+        OutboxDlqEvent event = buildEventWithAggregateKey(DlqStatus.MOVED, "order-42");
 
         repository.saveBatch(List.of(event));
 
@@ -84,10 +84,31 @@ public class OutboxDlqRepositoryVerifier {
             assertThat(e.getStatus()).isEqualTo(event.getStatus());
             assertThat(e.getDlqStatus()).isEqualTo(event.getDlqStatus());
             assertThat(e.getEventType()).isEqualTo(event.getEventType());
+            assertThat(e.getAggregateKey()).isEqualTo("order-42");
             assertThat(e.getPayloadType()).isEqualTo(event.getPayloadType());
             assertThat(e.getPayload()).isEqualTo(event.getPayload());
             assertThat(e.getRetryCount()).isEqualTo(event.getRetryCount());
         });
+    }
+
+    public void saveBatch_whenEventHasNoAggregateKey_shouldReadBackNull() {
+        OutboxDlqEvent event = buildEvent(DlqStatus.MOVED);
+
+        repository.saveBatch(List.of(event));
+
+        assertThat(findById(event.getId())).get().extracting(OutboxEvent::getAggregateKey).isNull();
+    }
+
+    public void saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        OutboxDlqEvent first = buildEventWithAggregateKey(DlqStatus.MOVED, "order-42");
+        OutboxDlqEvent second = buildEventWithAggregateKey(DlqStatus.MOVED, "order-43");
+        OutboxDlqEvent keyless = buildEvent(DlqStatus.MOVED);
+
+        repository.saveBatch(List.of(first, second, keyless));
+
+        assertThat(findById(first.getId())).get().extracting(OutboxEvent::getAggregateKey).isEqualTo("order-42");
+        assertThat(findById(second.getId())).get().extracting(OutboxEvent::getAggregateKey).isEqualTo("order-43");
+        assertThat(findById(keyless.getId())).get().extracting(OutboxEvent::getAggregateKey).isNull();
     }
 
     public void saveBatch_multipleEvents_allPersisted() {
@@ -215,6 +236,7 @@ public class OutboxDlqRepositoryVerifier {
                 UUID.randomUUID(),
                 EventStatus.FAILED,
                 "ORDER_CREATED",
+                null,
                 "io.example.OrderCreated",
                 "{\"orderId\":\"123\"}",
                 3,
@@ -231,11 +253,20 @@ public class OutboxDlqRepositoryVerifier {
     }
 
     public OutboxDlqEvent buildEventWithMovedAt(DlqStatus dlqStatus, Instant movedAt) {
+        return buildEvent(dlqStatus, null, movedAt);
+    }
+
+    private OutboxDlqEvent buildEventWithAggregateKey(DlqStatus dlqStatus, String aggregateKey) {
+        return buildEvent(dlqStatus, aggregateKey, Instant.now().truncatedTo(ChronoUnit.MILLIS));
+    }
+
+    private OutboxDlqEvent buildEvent(DlqStatus dlqStatus, String aggregateKey, Instant movedAt) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         return new OutboxDlqEvent(
                 UUID.randomUUID(),
                 EventStatus.FAILED,
                 "ORDER_CREATED",
+                aggregateKey,
                 "io.example.OrderCreated",
                 "{\"orderId\":\"123\"}",
                 3,
@@ -249,7 +280,8 @@ public class OutboxDlqRepositoryVerifier {
 
     public Optional<OutboxDlqEvent> findById(UUID id) {
         String sql = """
-            SELECT id, status, dlq_status, event_type, payload_type, payload, retry_count, next_retry_at, created_at, updated_at, moved_at
+            SELECT id, status, dlq_status, event_type, aggregate_key, payload_type, payload, retry_count, next_retry_at,
+                   created_at, updated_at, moved_at
             FROM outbox_dlq_events
             WHERE id = ?
         """;

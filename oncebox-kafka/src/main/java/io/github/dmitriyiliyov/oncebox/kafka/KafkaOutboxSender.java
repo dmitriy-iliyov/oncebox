@@ -43,7 +43,7 @@ public class KafkaOutboxSender implements OutboxSender {
     }
 
     @Override
-    public SenderResult sendEvents(String topic, List<OutboxEvent> events) {
+    public SenderResult sendEvents(String topic, boolean ordered, List<OutboxEvent> events) {
         if (ListUtils.isEmpty(events)) {
             return SenderResult.empty();
         }
@@ -55,7 +55,7 @@ public class KafkaOutboxSender implements OutboxSender {
         for (OutboxEvent event : events) {
             try {
                 CompletableFuture<Void> future = kafkaTemplate
-                        .send(buildMessage(topic, event))
+                        .send(buildMessage(topic, ordered, event))
                         .thenAccept(success -> processedIds.add(event.getId()))
                         .exceptionally(ex -> {
                             failedIds.add(event.getId());
@@ -91,14 +91,17 @@ public class KafkaOutboxSender implements OutboxSender {
         return new SenderResult(new HashSet<>(processedIds), new HashSet<>(failedIds));
     }
 
-    private Message<?> buildMessage(String topic, OutboxEvent event) {
-        return MessageBuilder
+    private Message<?> buildMessage(String topic, boolean ordered, OutboxEvent event) {
+        MessageBuilder<?> builder = MessageBuilder
                 .withPayload(event.getPayload())
                 .setHeader(KafkaHeaders.TOPIC, topic)
                 .setHeader(OnceboxHeaders.EVENT_ID.getValue(), event.getId().toString())
                 .setHeader(OnceboxHeaders.EVENT_TYPE.getValue(), event.getEventType())
-                .setHeader(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue(), event.getPayloadType())
-                .build();
+                .setHeader(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue(), event.getPayloadType());
+        if (ordered) {
+            builder.setHeader(KafkaHeaders.KEY, event.getAggregateKey());
+        }
+        return builder.build();
     }
 
     private boolean isInfrastructureException(Throwable t) {

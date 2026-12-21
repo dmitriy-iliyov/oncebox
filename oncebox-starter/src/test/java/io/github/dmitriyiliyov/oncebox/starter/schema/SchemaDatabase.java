@@ -9,6 +9,8 @@ import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.*;
 
 // The schema of a shared container seen by table name: what exists, what it holds, and the clean-up between tests
@@ -86,6 +88,49 @@ final class SchemaDatabase {
         );
         populator.setSeparator(dialect.scriptSeparator());
         populator.execute(dataSource);
+    }
+
+    // a column as the driver reports it, or null if the table has no such column
+    Column column(String table, String column) {
+        String actualTable = tables().getOrDefault(table.toLowerCase(Locale.ROOT), table);
+        return jdbcTemplate.execute((ConnectionCallback<Column>) connection -> {
+            DatabaseMetaData metaData = connection.getMetaData();
+            try (ResultSet rs = metaData.getColumns(connection.getCatalog(), connection.getSchema(), actualTable, "%")) {
+                while (rs.next()) {
+                    if (column.equalsIgnoreCase(rs.getString("COLUMN_NAME"))) {
+                        return new Column(rs.getInt("COLUMN_SIZE"), "YES".equals(rs.getString("IS_NULLABLE")));
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    // a PENDING row written with the columns of the previous release, as its repository wrote it
+    void insertPreviousReleaseOutboxRow(UUID id, Instant at) {
+        jdbcTemplate.update("""
+                        INSERT INTO outbox_events
+                            (id, status, event_type, payload_type, payload, retry_count, next_retry_at, created_at,
+                             updated_at)
+                        VALUES (?, 'PENDING', 'schema-it', 'io.example.OrderCreated', '{"orderId":"1"}', 0, ?, ?, ?)
+                        """,
+                dialect.idParameter(id), Timestamp.from(at), Timestamp.from(at), Timestamp.from(at));
+    }
+
+    // a MOVED row written with the columns of the previous release, as its repository wrote it
+    void insertPreviousReleaseDlqRow(UUID id, Instant at) {
+        jdbcTemplate.update("""
+                        INSERT INTO outbox_dlq_events
+                            (id, status, dlq_status, event_type, payload_type, payload, retry_count, next_retry_at,
+                             created_at, updated_at, moved_at)
+                        VALUES (?, 'FAILED', 'MOVED', 'schema-it', 'io.example.OrderCreated', '{"orderId":"2"}', 3, ?, ?,
+                                ?, ?)
+                        """,
+                dialect.idParameter(id), Timestamp.from(at), Timestamp.from(at), Timestamp.from(at),
+                Timestamp.from(at));
+    }
+
+    record Column(int size, boolean nullable) {
     }
 
     void createUnrelatedTableWithRow() {

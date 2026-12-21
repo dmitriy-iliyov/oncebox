@@ -17,7 +17,8 @@ class OracleLiquibaseOnceboxSchemaIntegrationTests {
                             dataSource,
                             new DefaultResourceLoader(),
                             SchemaDialect.ORACLE.vendor()
-                    )
+                    ),
+                    FirstVersionMigrator.LIQUIBASE
             );
 
     @BeforeEach
@@ -70,5 +71,29 @@ class OracleLiquibaseOnceboxSchemaIntegrationTests {
     @DisplayName("IT migrate() when schema holds unrelated tables should create oncebox tables and leave them alone")
     void migrate_whenSchemaHoldsUnrelatedTables_shouldCreateOnceboxTablesAndLeaveThemAlone() {
         verifier.migrate_whenSchemaHoldsUnrelatedTables_shouldCreateOnceboxTablesAndLeaveThemAlone();
+    }
+
+    @Test
+    @DisplayName("IT migrate() when schema is empty should add a nullable aggregate_key to the outbox and DLQ tables")
+    void migrate_whenSchemaIsEmpty_shouldAddNullableAggregateKeyColumnToOutboxAndDlqTables() {
+        verifier.migrate_whenSchemaIsEmpty_shouldAddNullableAggregateKeyColumnToOutboxAndDlqTables();
+    }
+
+    @Test
+    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add aggregate_key and keep the rows")
+    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows() {
+        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows();
+    }
+
+    @Test
+    @DisplayName("IT migrate() when tables already have aggregate_key but no history should not fail and keep the rows")
+    void migrate_whenTablesAlreadyHaveAggregateKeyButNoHistory_shouldNotFailAndKeepTheRows() {
+        verifier.migrate_whenTablesAlreadyHaveAggregateKeyButNoHistory_shouldNotFailAndKeepTheRows();
+    }
+
+    @Test
+    @DisplayName("IT save() when the aggregate key is 255 multi-byte characters should read it back whole")
+    void save_whenAggregateKeyIs255MultiByteCharacters_shouldReadItBackWhole() {
+        verifier.save_whenAggregateKeyIs255MultiByteCharacters_shouldReadItBackWhole();
     }
 }

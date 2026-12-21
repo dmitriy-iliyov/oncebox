@@ -10,6 +10,6 @@ public class MainClassSenderApplication {
 
     @Bean
     OutboxSender userOutboxSender() {
-        return (topic, events) -> SenderResult.empty();
+        return (topic, ordered, events) -> SenderResult.empty();
     }
 }

@@ -114,6 +114,77 @@ class AbstractOutboxDlqApiRepositoryUnitTests {
     }
 
     @Test
+    @DisplayName("UT findById() should bind the id and read the row through the mapper")
+    @SuppressWarnings("unchecked")
+    void findById_whenCalled_shouldBindIdAndReadRowThroughMapper() throws Exception {
+        // given
+        UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2");
+        OutboxDlqEvent event = mock(OutboxDlqEvent.class);
+        java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+        when(mapper.toDlqEvent(rs)).thenReturn(event);
+
+        // when
+        tested.findById(id);
+
+        // then
+        ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        ArgumentCaptor<RowMapper<OutboxDlqEvent>> rowMapper = ArgumentCaptor.forClass(RowMapper.class);
+        verify(jdbcTemplate).query(anyString(), setter.capture(), rowMapper.capture());
+        java.sql.PreparedStatement ps = mock(java.sql.PreparedStatement.class);
+        setter.getValue().setValues(ps);
+        verify(uuidHelper).setToPs(ps, 1, id);
+        assertThat(rowMapper.getValue().mapRow(rs, 0)).isSameAs(event);
+    }
+
+    @Test
+    @DisplayName("UT findByIdForUpdate() should lock the row, bind the id and read the row through the mapper")
+    @SuppressWarnings("unchecked")
+    void findByIdForUpdate_whenCalled_shouldBindIdAndReadRowThroughMapper() throws Exception {
+        // given
+        UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3");
+        OutboxDlqEvent event = mock(OutboxDlqEvent.class);
+        java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+        when(mapper.toDlqEvent(rs)).thenReturn(event);
+
+        // when
+        tested.findByIdForUpdate(id);
+
+        // then
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        ArgumentCaptor<RowMapper<OutboxDlqEvent>> rowMapper = ArgumentCaptor.forClass(RowMapper.class);
+        verify(jdbcTemplate).query(sql.capture(), setter.capture(), rowMapper.capture());
+        assertThat(sql.getValue()).contains("FOR UPDATE");
+        java.sql.PreparedStatement ps = mock(java.sql.PreparedStatement.class);
+        setter.getValue().setValues(ps);
+        verify(uuidHelper).setToPs(ps, 1, id);
+        assertThat(rowMapper.getValue().mapRow(rs, 0)).isSameAs(event);
+    }
+
+    @Test
+    @DisplayName("UT findBatch() should skip the earlier pages in moved_at order and read rows through the mapper")
+    @SuppressWarnings("unchecked")
+    void findBatch_whenPageIsNotFirst_shouldSkipEarlierPagesAndReadRowsThroughMapper() throws Exception {
+        // given
+        DlqFilter filter = mock(DlqFilter.class);
+        OutboxDlqEvent event = mock(OutboxDlqEvent.class);
+        java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+        when(mapper.toDlqEvent(rs)).thenReturn(event);
+
+        // when
+        tested.findBatch(filter, 2, 10);
+
+        // then
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<RowMapper<OutboxDlqEvent>> rowMapper = ArgumentCaptor.forClass(RowMapper.class);
+        ArgumentCaptor<Object[]> params = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sql.capture(), rowMapper.capture(), params.capture());
+        assertThat(sql.getValue()).contains("ORDER BY moved_at, id LIMIT ? OFFSET ?");
+        assertThat(params.getValue()).containsExactly(10, 20);
+        assertThat(rowMapper.getValue().mapRow(rs, 0)).isSameAs(event);
+    }
+
+    @Test
     @DisplayName("UT findBatch() with empty filter should call jdbcTemplate")
     void findBatch_withEmptyFilter_shouldCallJdbc() {
         DlqFilter filter = mock(DlqFilter.class);
@@ -390,6 +461,24 @@ class AbstractOutboxDlqApiRepositoryUnitTests {
 
         assertThat(result).isEqualTo(1);
         verify(jdbcTemplate).update(anyString(), any(PreparedStatementSetter.class));
+    }
+
+    @Test
+    @DisplayName("UT deleteById() should bind the id of the event to delete")
+    void deleteById_whenCalled_shouldBindId() throws Exception {
+        // given
+        UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa4");
+
+        // when
+        tested.deleteById(id);
+
+        // then
+        ArgumentCaptor<PreparedStatementSetter> setter = ArgumentCaptor.forClass(PreparedStatementSetter.class);
+        verify(jdbcTemplate).update(anyString(), setter.capture());
+        java.sql.PreparedStatement ps = mock(java.sql.PreparedStatement.class);
+        setter.getValue().setValues(ps);
+        verify(uuidHelper).setToPs(ps, 1, id);
+        verifyNoMoreInteractions(ps);
     }
 
     @Test

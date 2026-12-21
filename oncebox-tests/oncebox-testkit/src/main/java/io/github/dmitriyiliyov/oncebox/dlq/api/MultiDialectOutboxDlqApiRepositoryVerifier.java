@@ -58,6 +58,26 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
                 .containsExactly(event.getId(), DlqStatus.MOVED, "ORDER_CREATED");
     }
 
+    public void findById_whenEventHasAggregateKey_shouldReturnIt() {
+        OutboxDlqEvent event = buildEventWithAggregateKey(DlqStatus.MOVED, "order-42");
+        saveBatch(List.of(event));
+
+        assertThat(repository.findById(event.getId()))
+                .get()
+                .extracting(OutboxDlqEvent::getAggregateKey)
+                .isEqualTo("order-42");
+    }
+
+    public void findById_whenEventHasNoAggregateKey_shouldReturnNullKey() {
+        OutboxDlqEvent event = buildEvent(DlqStatus.MOVED);
+        saveBatch(List.of(event));
+
+        assertThat(repository.findById(event.getId()))
+                .get()
+                .extracting(OutboxDlqEvent::getAggregateKey)
+                .isNull();
+    }
+
     public void findByIdForUpdate_notExisting_returnsEmpty() {
         assertThat(repository.findByIdForUpdate(UUID.randomUUID())).isEmpty();
     }
@@ -548,11 +568,20 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
     }
 
     public OutboxDlqEvent buildEventWithMovedAt(DlqStatus dlqStatus, Instant movedAt) {
+        return buildEvent(dlqStatus, null, movedAt);
+    }
+
+    private OutboxDlqEvent buildEventWithAggregateKey(DlqStatus dlqStatus, String aggregateKey) {
+        return buildEvent(dlqStatus, aggregateKey, Instant.now().truncatedTo(ChronoUnit.MILLIS));
+    }
+
+    private OutboxDlqEvent buildEvent(DlqStatus dlqStatus, String aggregateKey, Instant movedAt) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         return new OutboxDlqEvent(
                 UUID.randomUUID(),
                 EventStatus.FAILED,
                 "ORDER_CREATED",
+                aggregateKey,
                 "io.example.OrderCreated",
                 "{\"orderId\":\"123\"}",
                 3,
@@ -570,6 +599,7 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
                 UUID.randomUUID(),
                 EventStatus.FAILED,
                 eventType,
+                null,
                 "io.example.OrderCreated",
                 "{\"orderId\":\"123\"}",
                 3,
@@ -584,8 +614,9 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
     public void saveBatch(List<OutboxDlqEvent> eventBatch) {
         String sql = """
             INSERT INTO outbox_dlq_events
-            (id, status, dlq_status, event_type, payload_type, payload, retry_count, next_retry_at, created_at, updated_at, moved_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (id, status, dlq_status, event_type, aggregate_key, payload_type, payload, retry_count, next_retry_at,
+            created_at, updated_at, moved_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """;
         jdbcTemplate.batchUpdate(
                 sql,
@@ -596,20 +627,22 @@ public class MultiDialectOutboxDlqApiRepositoryVerifier {
                     ps.setString(2, event.getStatus().name());
                     ps.setString(3, event.getDlqStatus().name());
                     ps.setString(4, event.getEventType());
-                    ps.setString(5, event.getPayloadType());
-                    ps.setString(6, event.getPayload());
-                    ps.setInt(7, event.getRetryCount());
-                    ps.setObject(8, clock.toColumnValue(event.getNextRetryAt()));
-                    ps.setObject(9, clock.toColumnValue(event.getCreatedAt()));
-                    ps.setObject(10, clock.toColumnValue(event.getUpdatedAt()));
-                    ps.setObject(11, clock.toColumnValue(event.getMovedAt()));
+                    ps.setString(5, event.getAggregateKey());
+                    ps.setString(6, event.getPayloadType());
+                    ps.setString(7, event.getPayload());
+                    ps.setInt(8, event.getRetryCount());
+                    ps.setObject(9, clock.toColumnValue(event.getNextRetryAt()));
+                    ps.setObject(10, clock.toColumnValue(event.getCreatedAt()));
+                    ps.setObject(11, clock.toColumnValue(event.getUpdatedAt()));
+                    ps.setObject(12, clock.toColumnValue(event.getMovedAt()));
                 });
     }
 
     public List<OutboxDlqEvent> findBatch(Set<UUID> ids) {
         if (!RepositoryUtils.isIdsValid(ids)) return List.of();
         String sql = """
-            SELECT id, status, dlq_status, event_type, payload_type, payload, retry_count, next_retry_at, created_at, updated_at, moved_at
+            SELECT id, status, dlq_status, event_type, aggregate_key, payload_type, payload, retry_count, next_retry_at,
+                   created_at, updated_at, moved_at
             FROM outbox_dlq_events
             WHERE id IN (%s)
         """.formatted(RepositoryUtils.generateIdsPlaceholders(ids));

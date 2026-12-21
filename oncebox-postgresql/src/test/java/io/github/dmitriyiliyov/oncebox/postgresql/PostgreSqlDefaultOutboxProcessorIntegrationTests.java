@@ -67,6 +67,12 @@ class PostgreSqlDefaultOutboxProcessorIntegrationTests extends BasePostgresSqlIn
     }
 
     @Test
+    @DisplayName("IT process() when the event type is ordered should send the loaded events as ordered with their keys")
+    void process_whenEventTypeIsOrdered_shouldSendLoadedEventsAsOrderedWithTheirKeys() {
+        verifier.process_whenEventTypeIsOrdered_shouldSendLoadedEventsAsOrderedWithTheirKeys();
+    }
+
+    @Test
     @DisplayName("IT process() when some events fail should increment retry count and update next retry time")
     void process_someEventsFailed_retryCountIncrementedAndNextRetryUpdated() {
         verifier.process_someEventsFailed_retryCountIncrementedAndNextRetryUpdated();

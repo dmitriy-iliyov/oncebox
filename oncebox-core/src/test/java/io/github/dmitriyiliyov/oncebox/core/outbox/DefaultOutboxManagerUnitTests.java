@@ -471,7 +471,7 @@ class DefaultOutboxManagerUnitTests {
     }
 
     private static OutboxEvent event(UUID id, int retryCount) {
-        return new OutboxEvent(id, EventStatus.IN_PROCESS, "type", "payloadType", "payload", retryCount,
+        return new OutboxEvent(id, EventStatus.IN_PROCESS, "type", null, "payloadType", "payload", retryCount,
                 NEXT_RETRY_AT, CREATED_AT, CREATED_AT);
     }
 }

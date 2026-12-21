@@ -90,7 +90,7 @@ class RabbitOutboxSenderIntegrationTests {
         UUID eventId = UUID.randomUUID();
         OutboxEvent event = createEvent(eventId, ROUTING_KEY, "{\"field\":\"value\"}");
 
-        SenderResult result = sender.sendEvents(EXCHANGE, List.of(event));
+        SenderResult result = sender.sendEvents(EXCHANGE, false, List.of(event));
 
         assertThat(result.processedIds()).containsExactly(eventId);
         assertThat(result.failedIds()).isEmpty();
@@ -108,7 +108,7 @@ class RabbitOutboxSenderIntegrationTests {
     @Test
     @DisplayName("IT sendEvents() with empty list should return empty result")
     void sendEvents_emptyList_returnsEmpty() {
-        SenderResult result = sender.sendEvents(EXCHANGE, List.of());
+        SenderResult result = sender.sendEvents(EXCHANGE, false, List.of());
 
         assertThat(result.processedIds()).isEmpty();
         assertThat(result.failedIds()).isEmpty();
@@ -122,7 +122,7 @@ class RabbitOutboxSenderIntegrationTests {
         OutboxEvent unrouted = createEvent(UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), "UNBOUND_EVENT", "{}");
 
         // when
-        SenderResult result = sender.sendEvents(EXCHANGE, List.of(routed, unrouted));
+        SenderResult result = sender.sendEvents(EXCHANGE, false, List.of(routed, unrouted));
 
         // then
         assertThat(result.processedIds()).containsExactly(routed.getId());
@@ -137,7 +137,7 @@ class RabbitOutboxSenderIntegrationTests {
         OutboxEvent event = createEvent(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), ROUTING_KEY, "{}");
 
         // when
-        SenderResult result = sender.sendEvents("non-existent-exchange", List.of(event));
+        SenderResult result = sender.sendEvents("non-existent-exchange", false, List.of(event));
 
         // then
         assertThat(result.failedIds()).containsExactly(event.getId());
@@ -150,10 +150,10 @@ class RabbitOutboxSenderIntegrationTests {
         // given
         OutboxEvent lost = createEvent(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), ROUTING_KEY, "{}");
         OutboxEvent next = createEvent(UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), ROUTING_KEY, "{}");
-        sender.sendEvents("non-existent-exchange", List.of(lost));
+        sender.sendEvents("non-existent-exchange", false, List.of(lost));
 
         // when
-        SenderResult result = sender.sendEvents(EXCHANGE, List.of(next));
+        SenderResult result = sender.sendEvents(EXCHANGE, false, List.of(next));
 
         // then
         assertThat(result.processedIds()).containsExactly(next.getId());
@@ -169,7 +169,7 @@ class RabbitOutboxSenderIntegrationTests {
         // when
         for (int i = 0; i < 20; i++) {
             OutboxEvent event = createEvent(UUID.randomUUID(), ROUTING_KEY, "{}");
-            SenderResult result = sender.sendEvents(EXCHANGE, List.of(event));
+            SenderResult result = sender.sendEvents(EXCHANGE, false, List.of(event));
             assertThat(result.failedIds()).as("batch %d", i).isEmpty();
             processed.addAll(result.processedIds());
         }
@@ -185,7 +185,7 @@ class RabbitOutboxSenderIntegrationTests {
                 .mapToObj(i -> createEvent(UUID.randomUUID(), ROUTING_KEY, "{\"index\":" + i + "}"))
                 .toList();
 
-        SenderResult result = sender.sendEvents(EXCHANGE, events);
+        SenderResult result = sender.sendEvents(EXCHANGE, false, events);
 
         Set<UUID> expectedIds = events.stream().map(OutboxEvent::getId).collect(Collectors.toSet());
         assertThat(result.processedIds()).containsExactlyInAnyOrderElementsOf(expectedIds);
@@ -202,7 +202,7 @@ class RabbitOutboxSenderIntegrationTests {
                 createEvent(id2, ROUTING_KEY, "{\"n\":2}")
         );
 
-        SenderResult result = sender.sendEvents(EXCHANGE, events);
+        SenderResult result = sender.sendEvents(EXCHANGE, false, events);
 
         assertThat(result.processedIds()).containsExactlyInAnyOrder(id1, id2);
 
@@ -227,7 +227,7 @@ class RabbitOutboxSenderIntegrationTests {
                     List<OutboxEvent> events = IntStream.range(0, eventsPerThread)
                             .mapToObj(j -> createEvent(UUID.randomUUID(), ROUTING_KEY, "{\"t\":" + i + ",\"j\":" + j + "}"))
                             .toList();
-                    return sender.sendEvents(EXCHANGE, events);
+                    return sender.sendEvents(EXCHANGE, false, events);
                 })
                 .toList();
 
@@ -255,10 +255,10 @@ class RabbitOutboxSenderIntegrationTests {
         UUID validId2 = UUID.randomUUID();
 
         Future<SenderResult> future1 = pool.submit(() ->
-                sender.sendEvents(EXCHANGE, List.of(createEvent(validId1, ROUTING_KEY, "{\"v\":1}")))
+                sender.sendEvents(EXCHANGE, false, List.of(createEvent(validId1, ROUTING_KEY, "{\"v\":1}")))
         );
         Future<SenderResult> future2 = pool.submit(() ->
-                sender.sendEvents(EXCHANGE, List.of(createEvent(validId2, ROUTING_KEY, "{\"v\":2}")))
+                sender.sendEvents(EXCHANGE, false, List.of(createEvent(validId2, ROUTING_KEY, "{\"v\":2}")))
         );
         pool.shutdown();
         pool.awaitTermination(30, TimeUnit.SECONDS);
@@ -282,7 +282,7 @@ class RabbitOutboxSenderIntegrationTests {
             UUID id = UUID.randomUUID();
             allIds.add(id);
             OutboxEvent event = createEvent(id, ROUTING_KEY, "{\"i\":" + i + "}");
-            tasks.add(() -> sender.sendEvents(EXCHANGE, List.of(event)));
+            tasks.add(() -> sender.sendEvents(EXCHANGE, false, List.of(event)));
         }
 
         List<Future<SenderResult>> futures = pool.invokeAll(tasks);
@@ -300,7 +300,7 @@ class RabbitOutboxSenderIntegrationTests {
 
     private OutboxEvent createEvent(UUID id, String eventType, String payload) {
         Instant now = Instant.now();
-        return new OutboxEvent(id, EventStatus.PENDING, eventType,
+        return new OutboxEvent(id, EventStatus.PENDING, eventType, null,
                 "io.example.Payload", payload, 0, now, now, now);
     }
 

@@ -150,7 +150,7 @@ public class OrderService {
      * @param id order id to delete
      */
     @Transactional
-    @OutboxPublish(eventType = "delete-order", payload = "#id")
+    @OutboxPublish(eventType = "delete-order", aggregateKey = "#id", payload = "#id")
     public void delete(Long id) {
         repository.deleteById(id);
     }

@@ -1,6 +1,5 @@
 package io.github.dmitriyiliyov.oncebox.aop;
 
-import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxPublisher;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.core.ParameterNameDiscoverer;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
@@ -21,10 +21,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class OutboxPublishAspectUnitTests {
+class OutboxPublishAdvisorUnitTests {
 
     @Mock
-    OutboxPublisher publisher;
+    OutboxPublishInterceptor interceptor;
 
     @Mock
     ParameterNameDiscoverer parameterNameDiscoverer;
@@ -38,27 +38,27 @@ class OutboxPublishAspectUnitTests {
     @Mock
     OutboxPublish outboxPublish;
 
-    OutboxPublishAspect tested;
+    OutboxPublishAdvisor tested;
 
     @BeforeEach
     void setUp() {
-        tested = new OutboxPublishAspect(publisher, parameterNameDiscoverer);
+        tested = new OutboxPublishAdvisor(parameterNameDiscoverer, interceptor);
     }
 
     @Test
-    @DisplayName("UT constructor when publisher is null should throw NullPointerException")
-    void constructor_whenPublisherIsNull_shouldThrowNullPointerException() {
+    @DisplayName("UT constructor when interceptor is null should throw NullPointerException")
+    void constructor_whenInterceptorIsNull_shouldThrowNullPointerException() {
         // when / then
-        assertThatThrownBy(() -> new OutboxPublishAspect(null))
+        assertThatThrownBy(() -> new OutboxPublishAdvisor(null))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("publisher cannot be null");
+                .hasMessage("interceptor cannot be null");
     }
 
     @Test
     @DisplayName("UT constructor when parameter name discoverer is null should throw NullPointerException")
     void constructor_whenParameterNameDiscovererIsNull_shouldThrowNullPointerException() {
         // when / then
-        assertThatThrownBy(() -> new OutboxPublishAspect(publisher, null))
+        assertThatThrownBy(() -> new OutboxPublishAdvisor(null, interceptor))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("parameterNameDiscoverer cannot be null");
     }
@@ -68,15 +68,14 @@ class OutboxPublishAspectUnitTests {
     void advice_whenPayloadDefault_shouldPublishResult() {
         // given
         Object result = new Object();
-        when(outboxPublish.payload()).thenReturn("#result");
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation("#result", "");
+        givenInvocation(method(TestService.class), null);
 
         // when
         tested.advice(joinPoint, outboxPublish, result);
 
         // then
-        verify(publisher).publish("test-event", result);
-        verifyNoInteractions(joinPoint);
+        verify(interceptor).intercept("test-event", null, result);
     }
 
     @Test
@@ -84,14 +83,14 @@ class OutboxPublishAspectUnitTests {
     void advice_whenPayloadNull_shouldPublishResult() {
         // given
         Object result = new Object();
-        when(outboxPublish.payload()).thenReturn(null);
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation(null, "");
+        givenInvocation(method(TestService.class), null);
 
         // when
         tested.advice(joinPoint, outboxPublish, result);
 
         // then
-        verify(publisher).publish("test-event", result);
+        verify(interceptor).intercept("test-event", null, result);
     }
 
     @Test
@@ -99,14 +98,14 @@ class OutboxPublishAspectUnitTests {
     void advice_whenPayloadBlank_shouldPublishResult() {
         // given
         Object result = new Object();
-        when(outboxPublish.payload()).thenReturn("  ");
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation("  ", "");
+        givenInvocation(method(TestService.class), null);
 
         // when
         tested.advice(joinPoint, outboxPublish, result);
 
         // then
-        verify(publisher).publish("test-event", result);
+        verify(interceptor).intercept("test-event", null, result);
     }
 
     @Test
@@ -114,15 +113,14 @@ class OutboxPublishAspectUnitTests {
     void advice_whenPayloadIsSpelOverResult_shouldEvaluateAndPublish() {
         // given
         TestDto result = new TestDto("value");
-        when(outboxPublish.payload()).thenReturn("#result.field");
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation("#result.field", "");
         givenInvocation(method(TestService.class), null);
 
         // when
         tested.advice(joinPoint, outboxPublish, result);
 
         // then
-        verify(publisher).publish("test-event", "value");
+        verify(interceptor).intercept("test-event", null, "value");
     }
 
     @Test
@@ -130,8 +128,7 @@ class OutboxPublishAspectUnitTests {
     void advice_whenParameterNamesAreUnavailable_shouldResolveArgumentByIndex() {
         // given
         Method method = method(TestService.class);
-        when(outboxPublish.payload()).thenReturn("#p0.field");
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation("#p0.field", "");
         givenInvocation(method, null, new TestDto("value"), 7);
         when(parameterNameDiscoverer.getParameterNames(method)).thenReturn(null);
 
@@ -139,7 +136,7 @@ class OutboxPublishAspectUnitTests {
         tested.advice(joinPoint, outboxPublish, new Object());
 
         // then
-        verify(publisher).publish("test-event", "value");
+        verify(interceptor).intercept("test-event", null, "value");
     }
 
     @Test
@@ -148,8 +145,7 @@ class OutboxPublishAspectUnitTests {
         // given
         Method method = method(TestService.class);
         List<String> events = List.of("first", "second");
-        when(outboxPublish.payload()).thenReturn("#a0");
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation("#a0", "");
         givenInvocation(method, null, events, 7);
         when(parameterNameDiscoverer.getParameterNames(method)).thenReturn(null);
 
@@ -157,7 +153,7 @@ class OutboxPublishAspectUnitTests {
         tested.advice(joinPoint, outboxPublish, new Object());
 
         // then
-        verify(publisher).publish("test-event", events);
+        verify(interceptor).intercept("test-event", null, events);
     }
 
     @Test
@@ -165,14 +161,14 @@ class OutboxPublishAspectUnitTests {
     void advice_whenResultIsList_shouldPublishAsList() {
         // given
         List<Object> result = List.of(new Object(), new Object());
-        when(outboxPublish.payload()).thenReturn("#result");
-        when(outboxPublish.eventType()).thenReturn("test-event");
+        givenAnnotation("#result", "");
+        givenInvocation(method(TestService.class), null);
 
         // when
         tested.advice(joinPoint, outboxPublish, result);
 
         // then
-        verify(publisher).publish("test-event", result);
+        verify(interceptor).intercept("test-event", null, result);
     }
 
     @Test
@@ -180,27 +176,127 @@ class OutboxPublishAspectUnitTests {
     void advice_whenPayloadEvaluatesToNull_shouldThrowNPE() {
         // given
         TestDto result = new TestDto(null);
-        when(outboxPublish.payload()).thenReturn("#result.field");
+        givenAnnotation("#result.field", "");
         givenInvocation(method(TestService.class), null);
 
         // when / then
         assertThatThrownBy(() -> tested.advice(joinPoint, outboxPublish, result))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("payload cannot be null");
-        verifyNoInteractions(publisher);
+        verifyNoInteractions(interceptor);
     }
 
     @Test
     @DisplayName("UT advice() when default payload and result is null should throw NPE and publish nothing")
     void advice_whenDefaultPayloadAndResultIsNull_shouldThrowNPE() {
         // given
-        when(outboxPublish.payload()).thenReturn("#result");
+        givenAnnotation("#result", "");
+        givenInvocation(method(TestService.class), null);
 
         // when / then
         assertThatThrownBy(() -> tested.advice(joinPoint, outboxPublish, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("payload cannot be null");
-        verifyNoInteractions(publisher);
+        verifyNoInteractions(interceptor);
+    }
+
+    @Test
+    @DisplayName("UT advice() when aggregate key is SpEL over the result should publish under the evaluated key")
+    void advice_whenAggregateKeyIsSpelOverResult_shouldPublishUnderEvaluatedKey() {
+        // given
+        TestDto result = new TestDto("order-1");
+        givenAnnotation("#result", "#result.field");
+        givenInvocation(method(TestService.class), null);
+
+        // when
+        tested.advice(joinPoint, outboxPublish, result);
+
+        // then
+        verify(interceptor).intercept("test-event", "order-1", result);
+    }
+
+    @Test
+    @DisplayName("UT advice() when aggregate key is SpEL over an argument should publish under the argument")
+    void advice_whenAggregateKeyIsSpelOverArgument_shouldPublishUnderArgument() {
+        // given
+        Method method = method(TestService.class);
+        Object result = new Object();
+        givenAnnotation("#result", "#p1");
+        givenInvocation(method, null, "first", 42L);
+        when(parameterNameDiscoverer.getParameterNames(method)).thenReturn(null);
+
+        // when
+        tested.advice(joinPoint, outboxPublish, result);
+
+        // then
+        verify(interceptor).intercept("test-event", 42L, result);
+    }
+
+    @Test
+    @DisplayName("UT advice() when aggregate key is blank should publish without a key")
+    void advice_whenAggregateKeyIsBlank_shouldPublishWithoutKey() {
+        // given
+        Object result = new Object();
+        givenAnnotation("#result", "  ");
+        givenInvocation(method(TestService.class), null);
+
+        // when
+        tested.advice(joinPoint, outboxPublish, result);
+
+        // then
+        verify(interceptor).intercept("test-event", null, result);
+    }
+
+    @Test
+    @DisplayName("UT advice() when aggregate key evaluates to null should throw NPE and publish nothing")
+    void advice_whenAggregateKeyEvaluatesToNull_shouldThrowNPE() {
+        // given
+        when(outboxPublish.eventType()).thenReturn("test-event");
+        when(outboxPublish.aggregateKey()).thenReturn("#result.field");
+        givenInvocation(method(TestService.class), null);
+
+        // when / then
+        assertThatThrownBy(() -> tested.advice(joinPoint, outboxPublish, new TestDto(null)))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("aggregateKey cannot be null");
+        verifyNoInteractions(interceptor);
+    }
+
+    @Test
+    @DisplayName("UT advice() when an annotated method of a proxy returns should publish its result")
+    void advice_whenAnnotatedMethodOfProxyReturns_shouldPublishResult() {
+        // given
+        TestApi proxy = proxy(new TestService());
+
+        // when
+        proxy.create("Laptop", 3);
+
+        // then
+        verify(interceptor).intercept("test-event", 3, "Laptop");
+    }
+
+    @Test
+    @DisplayName("UT advice() when an annotated method of a proxy throws should publish nothing")
+    void advice_whenAnnotatedMethodOfProxyThrows_shouldPublishNothing() {
+        // given
+        TestApi proxy = proxy(new TestService());
+
+        // when / then
+        assertThatThrownBy(() -> proxy.create(null, 3)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(interceptor);
+    }
+
+    @Test
+    @DisplayName("UT advice() when a method of a proxy is not annotated should publish nothing")
+    void advice_whenMethodOfProxyIsNotAnnotated_shouldPublishNothing() {
+        // given
+        TestApi proxy = proxy(new TestService());
+
+        // when
+        proxy.read("Laptop");
+
+        // then
+        verifyNoInteractions(interceptor);
     }
 
     @Test
@@ -285,11 +381,23 @@ class OutboxPublishAspectUnitTests {
         verifyNoInteractions(parameterNameDiscoverer);
     }
 
+    private void givenAnnotation(String payload, String aggregateKey) {
+        when(outboxPublish.eventType()).thenReturn("test-event");
+        when(outboxPublish.payload()).thenReturn(payload);
+        when(outboxPublish.aggregateKey()).thenReturn(aggregateKey);
+    }
+
     private void givenInvocation(Method method, Object target, Object... args) {
         when(joinPoint.getSignature()).thenReturn(signature);
         when(signature.getMethod()).thenReturn(method);
         when(joinPoint.getTarget()).thenReturn(target);
         when(joinPoint.getArgs()).thenReturn(args);
+    }
+
+    private TestApi proxy(TestService target) {
+        AspectJProxyFactory factory = new AspectJProxyFactory(target);
+        factory.addAspect(new OutboxPublishAdvisor(interceptor));
+        return factory.getProxy();
     }
 
     private static Method method(Class<?> type) {
@@ -309,12 +417,23 @@ class OutboxPublishAspectUnitTests {
     interface TestApi {
 
         Object create(Object first, Object second);
+
+        Object read(Object first);
     }
 
     static class TestService implements TestApi {
 
         @Override
+        @OutboxPublish(eventType = "test-event", aggregateKey = "#p1")
         public Object create(Object first, Object second) {
+            if (first == null) {
+                throw new IllegalStateException("first is required");
+            }
+            return first;
+        }
+
+        @Override
+        public Object read(Object first) {
             return first;
         }
     }

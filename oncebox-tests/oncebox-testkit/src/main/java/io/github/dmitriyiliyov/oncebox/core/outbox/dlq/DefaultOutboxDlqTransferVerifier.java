@@ -84,7 +84,7 @@ public class DefaultOutboxDlqTransferVerifier {
     }
 
     public void transferToDlq_preservesEventData() {
-        OutboxEvent failed = saveOutboxEvent(EventStatus.FAILED);
+        OutboxEvent failed = saveOutboxEvent(EventStatus.FAILED, "order-42");
 
         transfer.transferToDlq(10);
 
@@ -94,6 +94,7 @@ public class DefaultOutboxDlqTransferVerifier {
         assertThat(rows).hasSize(1);
         Map<String, Object> row = rows.get(0);
         assertThat(row.get("event_type")).isEqualTo(failed.getEventType());
+        assertThat(row.get("aggregate_key")).isEqualTo("order-42");
         assertThat(row.get("payload")).isEqualTo(failed.getPayload());
         assertThat(row.get("status")).isEqualTo("FAILED");
         assertThat(row.get("dlq_status")).isEqualTo("MOVED");
@@ -148,7 +149,7 @@ public class DefaultOutboxDlqTransferVerifier {
     }
 
     public void transferFromDlq_preservesEventData() {
-        OutboxDlqEvent toRetry = saveDlqEvent(DlqStatus.TO_RETRY);
+        OutboxDlqEvent toRetry = saveDlqEventWithAggregateKey(DlqStatus.TO_RETRY, "order-42");
 
         transfer.transferFromDlq(10);
 
@@ -158,13 +159,14 @@ public class DefaultOutboxDlqTransferVerifier {
         assertThat(rows).hasSize(1);
         Map<String, Object> row = rows.get(0);
         assertThat(row.get("event_type")).isEqualTo(toRetry.getEventType());
+        assertThat(row.get("aggregate_key")).isEqualTo("order-42");
         assertThat(row.get("payload")).isEqualTo(toRetry.getPayload());
     }
 
     public void transferFromDlq_whenEventIsBroughtBack_shouldKeepItsCreationTime() {
         Instant createdAt = Instant.parse("2026-01-01T10:00:00Z");
         OutboxDlqEvent toRetry = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "ORDER_CREATED",
+                UUID.randomUUID(), EventStatus.FAILED, "ORDER_CREATED", null,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 3, createdAt, createdAt, createdAt, DlqStatus.TO_RETRY, null
         );
@@ -245,9 +247,13 @@ public class DefaultOutboxDlqTransferVerifier {
     }
 
     private OutboxEvent saveOutboxEvent(EventStatus status) {
+        return saveOutboxEvent(status, null);
+    }
+
+    private OutboxEvent saveOutboxEvent(EventStatus status, String aggregateKey) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         OutboxEvent event = new OutboxEvent(
-                UUID.randomUUID(), status, "ORDER_CREATED",
+                UUID.randomUUID(), status, "ORDER_CREATED", aggregateKey,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 status == EventStatus.FAILED ? 3 : 0,
                 now.plusSeconds(60), now, now
@@ -262,7 +268,7 @@ public class DefaultOutboxDlqTransferVerifier {
         for (int i = 0; i < eventCount; i++) {
             events.add(
                     new OutboxEvent(
-                            UUID.randomUUID(), status, "ORDER_CREATED",
+                            UUID.randomUUID(), status, "ORDER_CREATED", null,
                             "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                             status == EventStatus.FAILED ? 3 : 0,
                             now.plusSeconds(60), now, now
@@ -278,9 +284,17 @@ public class DefaultOutboxDlqTransferVerifier {
     }
 
     private OutboxDlqEvent saveDlqEventWithRetryCount(DlqStatus dlqStatus, int retryCount) {
+        return saveDlqEvent(dlqStatus, null, retryCount);
+    }
+
+    private OutboxDlqEvent saveDlqEventWithAggregateKey(DlqStatus dlqStatus, String aggregateKey) {
+        return saveDlqEvent(dlqStatus, aggregateKey, 3);
+    }
+
+    private OutboxDlqEvent saveDlqEvent(DlqStatus dlqStatus, String aggregateKey, int retryCount) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         OutboxDlqEvent event = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "ORDER_CREATED",
+                UUID.randomUUID(), EventStatus.FAILED, "ORDER_CREATED", aggregateKey,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 retryCount, now.plusSeconds(60), now, now, dlqStatus, now
         );
@@ -294,7 +308,7 @@ public class DefaultOutboxDlqTransferVerifier {
         for (int i = 0; i < eventCount; i++) {
             events.add(
                     new OutboxDlqEvent(
-                            UUID.randomUUID(), EventStatus.FAILED, "ORDER_CREATED",
+                            UUID.randomUUID(), EventStatus.FAILED, "ORDER_CREATED", null,
                             "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                             retryCount, now.plusSeconds(60), now, now, dlqStatus, now
                     )

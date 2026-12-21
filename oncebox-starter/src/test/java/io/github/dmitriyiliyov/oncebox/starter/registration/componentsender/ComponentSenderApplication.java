@@ -15,7 +15,7 @@ public class ComponentSenderApplication {
     static class UserOutboxSender implements OutboxSender {
 
         @Override
-        public SenderResult sendEvents(String topic, List<OutboxEvent> events) {
+        public SenderResult sendEvents(String topic, boolean ordered, List<OutboxEvent> events) {
             return SenderResult.empty();
         }
     }

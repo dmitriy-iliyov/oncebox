@@ -29,7 +29,7 @@ public class OutboxDlqEventUnitTests {
         Instant movedAt = Instant.now().plusMillis(100);
 
         OutboxDlqEvent event = new OutboxDlqEvent(
-                id, status, eventType, payloadType, payload,
+                id, status, eventType, null, payloadType, payload,
                 retryCount, nextRetryAt, createdAt, updatedAt,
                 dlqStatus, movedAt
         );
@@ -51,7 +51,7 @@ public class OutboxDlqEventUnitTests {
     @DisplayName("UT Setters should correctly update mutable fields")
     void setters_updateFields() {
         OutboxDlqEvent event = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "TYPE", "JSON", "{}",
+                UUID.randomUUID(), EventStatus.FAILED, "TYPE", null, "JSON", "{}",
                 0, Instant.now(), Instant.now(), Instant.now(),
                 Mockito.mock(DlqStatus.class), Instant.now()
         );
@@ -66,7 +66,7 @@ public class OutboxDlqEventUnitTests {
     @DisplayName("UT equals() should return true for the exact same instance")
     void equals_sameInstance_returnsTrue() {
         OutboxDlqEvent event = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "TYPE", "JSON", "{}",
+                UUID.randomUUID(), EventStatus.FAILED, "TYPE", null, "JSON", "{}",
                 0, Instant.now(), Instant.now(), Instant.now(),
                 Mockito.mock(DlqStatus.class), Instant.now()
         );
@@ -78,7 +78,7 @@ public class OutboxDlqEventUnitTests {
     @DisplayName("UT equals() should return false for null or different class")
     void equals_nullOrDifferentClass_returnsFalse() {
         OutboxDlqEvent event = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "TYPE", "JSON", "{}",
+                UUID.randomUUID(), EventStatus.FAILED, "TYPE", null, "JSON", "{}",
                 0, Instant.now(), Instant.now(), Instant.now(),
                 Mockito.mock(DlqStatus.class), Instant.now()
         );
@@ -95,12 +95,12 @@ public class OutboxDlqEventUnitTests {
         DlqStatus statusMock = Mockito.mock(DlqStatus.class);
 
         OutboxDlqEvent event1 = new OutboxDlqEvent(
-                sharedId, EventStatus.FAILED, "TYPE1", "JSON", "{}",
+                sharedId, EventStatus.FAILED, "TYPE1", null, "JSON", "{}",
                 0, now, now, now, statusMock, now
         );
 
         OutboxDlqEvent event2 = new OutboxDlqEvent(
-                sharedId, EventStatus.PENDING, "TYPE2", "XML", "<xml/>",
+                sharedId, EventStatus.PENDING, "TYPE2", null, "XML", "<xml/>",
                 5, now.plusSeconds(10), now, now, statusMock, now.plusSeconds(5)
         );
 
@@ -114,12 +114,12 @@ public class OutboxDlqEventUnitTests {
         DlqStatus statusMock = Mockito.mock(DlqStatus.class);
 
         OutboxDlqEvent event1 = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "TYPE", "JSON", "{}",
+                UUID.randomUUID(), EventStatus.FAILED, "TYPE", null, "JSON", "{}",
                 0, now, now, now, statusMock, now
         );
 
         OutboxDlqEvent event2 = new OutboxDlqEvent(
-                UUID.randomUUID(), EventStatus.FAILED, "TYPE", "JSON", "{}",
+                UUID.randomUUID(), EventStatus.FAILED, "TYPE", null, "JSON", "{}",
                 0, now, now, now, statusMock, now
         );
 
@@ -134,12 +134,12 @@ public class OutboxDlqEventUnitTests {
         DlqStatus statusMock = Mockito.mock(DlqStatus.class);
 
         OutboxDlqEvent event1 = new OutboxDlqEvent(
-                sharedId, EventStatus.FAILED, "TYPE1", "JSON", "{}",
+                sharedId, EventStatus.FAILED, "TYPE1", null, "JSON", "{}",
                 0, now, now, now, statusMock, now
         );
 
         OutboxDlqEvent event2 = new OutboxDlqEvent(
-                sharedId, EventStatus.PENDING, "TYPE2", "XML", "<xml/>",
+                sharedId, EventStatus.PENDING, "TYPE2", null, "XML", "<xml/>",
                 5, now.plusSeconds(10), now, now, statusMock, now.plusSeconds(5)
         );
 
@@ -153,7 +153,7 @@ public class OutboxDlqEventUnitTests {
         Instant nextRetryAt = Instant.parse("2026-01-01T10:05:00Z");
         Instant createdAt = Instant.parse("2026-01-01T10:00:00Z");
         Instant updatedAt = Instant.parse("2026-01-01T10:01:00Z");
-        OutboxEvent event = new OutboxEvent(MOVED_ID, EventStatus.IN_PROCESS, "type", "payloadType", "{}", 3,
+        OutboxEvent event = new OutboxEvent(MOVED_ID, EventStatus.IN_PROCESS, "type", "order-1", "payloadType", "{}", 3,
                 nextRetryAt, createdAt, updatedAt);
 
         // when
@@ -163,6 +163,7 @@ public class OutboxDlqEventUnitTests {
         assertThat(tested.getId()).isEqualTo(MOVED_ID);
         assertThat(tested.getStatus()).isEqualTo(EventStatus.FAILED);
         assertThat(tested.getDlqStatus()).isEqualTo(DlqStatus.MOVED);
+        assertThat(tested.getAggregateKey()).isEqualTo("order-1");
         assertThat(tested.getRetryCount()).isEqualTo(3);
         assertThat(tested.getNextRetryAt()).isEqualTo(nextRetryAt);
         assertThat(tested.getCreatedAt()).isEqualTo(createdAt);
@@ -175,8 +176,8 @@ public class OutboxDlqEventUnitTests {
     void copy_whenDlqEventIsCopied_shouldStayDlqEventWithItsOwnFields() {
         // given
         Instant now = Instant.parse("2026-01-01T10:00:00Z");
-        OutboxDlqEvent tested = new OutboxDlqEvent(MOVED_ID, EventStatus.FAILED, "type", "payloadType", "{}", 3,
-                now, now, now, DlqStatus.TO_RETRY, now);
+        OutboxDlqEvent tested = new OutboxDlqEvent(MOVED_ID, EventStatus.FAILED, "type", "order-1", "payloadType",
+                "{}", 3, now, now, now, DlqStatus.TO_RETRY, now);
 
         // when
         OutboxDlqEvent copy = tested.copy();
@@ -192,7 +193,7 @@ public class OutboxDlqEventUnitTests {
     void copy_whenCalledThroughOutboxType_shouldStillGiveDlqEvent() {
         // given
         Instant now = Instant.parse("2026-01-01T10:00:00Z");
-        OutboxEvent tested = new OutboxDlqEvent(MOVED_ID, EventStatus.FAILED, "type", "payloadType", "{}", 3,
+        OutboxEvent tested = new OutboxDlqEvent(MOVED_ID, EventStatus.FAILED, "type", null, "payloadType", "{}", 3,
                 now, now, now, DlqStatus.MOVED, now);
 
         // when

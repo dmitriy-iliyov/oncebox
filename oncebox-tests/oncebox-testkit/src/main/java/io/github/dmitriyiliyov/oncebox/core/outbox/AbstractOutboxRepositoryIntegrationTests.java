@@ -29,7 +29,7 @@ public class AbstractOutboxRepositoryIntegrationTests {
     }
 
     public void save_singleEvent_persistedCorrectly() {
-        OutboxEvent event = buildEvent(EventStatus.PENDING);
+        OutboxEvent event = buildEventWithAggregateKey("ORDER_CREATED", "order-42");
 
         repository.save(event);
 
@@ -43,9 +43,21 @@ public class AbstractOutboxRepositoryIntegrationTests {
         assertThat(found.getId()).isEqualTo(event.getId());
         assertThat(found.getStatus()).isEqualTo(EventStatus.IN_PROCESS);
         assertThat(found.getEventType()).isEqualTo(event.getEventType());
+        assertThat(found.getAggregateKey()).isEqualTo("order-42");
         assertThat(found.getPayloadType()).isEqualTo(event.getPayloadType());
         assertThat(found.getPayload()).isEqualTo(event.getPayload());
         assertThat(found.getRetryCount()).isEqualTo(event.getRetryCount());
+    }
+
+    public void save_whenEventHasNoAggregateKey_shouldReadBackNull() {
+        String eventType = "keyless-" + UUID.randomUUID();
+        OutboxEvent event = buildEventWithType(EventStatus.PENDING, eventType);
+
+        repository.save(event);
+
+        assertThat(repository.findAndLockBatchByEventTypeAndStatus(
+                eventType, EventStatus.PENDING, 10, LOCK_TOKEN, EventStatus.IN_PROCESS
+        )).singleElement().extracting(OutboxEvent::getAggregateKey).isNull();
     }
 
     public void save_whenEventIsNew_shouldLeaveEveryTimeToDatabase() {
@@ -74,6 +86,21 @@ public class AbstractOutboxRepositoryIntegrationTests {
 
         assertThat(foundIds).containsAll(
                 events.stream().map(OutboxEvent::getId).toList()
+        );
+    }
+
+    public void saveBatch_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        String eventType = "keyed-" + UUID.randomUUID();
+        OutboxEvent first = buildEventWithAggregateKey(eventType, "order-42");
+        OutboxEvent second = buildEventWithAggregateKey(eventType, "order-43");
+        OutboxEvent keyless = buildEventWithType(EventStatus.PENDING, eventType);
+
+        repository.saveBatch(List.of(first, second, keyless));
+
+        assertThat(aggregateKeysById(eventType)).containsOnly(
+                entry(first.getId(), Optional.of("order-42")),
+                entry(second.getId(), Optional.of("order-43")),
+                entry(keyless.getId(), Optional.empty())
         );
     }
 
@@ -125,6 +152,22 @@ public class AbstractOutboxRepositoryIntegrationTests {
         assertThat(repository.findAndLockBatchByEventTypeAndStatus(
                 eventType, EventStatus.PENDING, 10, LOCK_TOKEN, EventStatus.IN_PROCESS
         )).isEmpty();
+    }
+
+    public void saveBatchWithCreatedAt_whenEventsHaveDifferentAggregateKeys_shouldKeepEachEventsKey() {
+        Instant createdAt = Instant.parse("2026-01-01T10:00:00Z");
+        String eventType = "restored-" + UUID.randomUUID();
+        OutboxEvent first = buildEventWithCreatedAt(eventType, "order-42", createdAt);
+        OutboxEvent second = buildEventWithCreatedAt(eventType, "order-43", createdAt);
+        OutboxEvent keyless = buildEventWithCreatedAt(eventType, createdAt);
+
+        repository.saveBatchWithCreatedAt(List.of(first, second, keyless));
+
+        assertThat(aggregateKeysById(eventType)).containsOnly(
+                entry(first.getId(), Optional.of("order-42")),
+                entry(second.getId(), Optional.of("order-43")),
+                entry(keyless.getId(), Optional.empty())
+        );
     }
 
     public void saveBatchWithCreatedAt_whenBatchIsEmpty_shouldNotThrow() {
@@ -460,6 +503,17 @@ public class AbstractOutboxRepositoryIntegrationTests {
                 .toList();
     }
 
+    /**
+     * The aggregate key of every event of {@code eventType} by id, read by a capture; an empty {@link Optional}
+     * stands for a {@code NULL} column, which a map collector does not take as a value.
+     */
+    private Map<UUID, Optional<String>> aggregateKeysById(String eventType) {
+        return repository.findAndLockBatchByEventTypeAndStatus(
+                        eventType, EventStatus.PENDING, 10, LOCK_TOKEN, EventStatus.IN_PROCESS
+                ).stream()
+                .collect(Collectors.toMap(OutboxEvent::getId, event -> Optional.ofNullable(event.getAggregateKey())));
+    }
+
     private Duration distance(UUID id, String column) {
         return clock.distanceFromNow(TABLE, column, id);
     }
@@ -470,15 +524,24 @@ public class AbstractOutboxRepositoryIntegrationTests {
 
     public OutboxEvent buildEventWithType(EventStatus status, String eventType) {
         return new OutboxEvent(
-                UUID.randomUUID(), status, eventType,
+                UUID.randomUUID(), status, eventType, null,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 -1, null, null, null
         );
     }
 
+    private OutboxEvent buildEventWithAggregateKey(String eventType, String aggregateKey) {
+        return new OutboxEvent(UUID.randomUUID(), eventType, aggregateKey,
+                "io.example.OrderCreated", "{\"orderId\":\"123\"}");
+    }
+
     private OutboxEvent buildEventWithCreatedAt(String eventType, Instant createdAt) {
+        return buildEventWithCreatedAt(eventType, null, createdAt);
+    }
+
+    private OutboxEvent buildEventWithCreatedAt(String eventType, String aggregateKey, Instant createdAt) {
         return new OutboxEvent(
-                UUID.randomUUID(), EventStatus.PENDING, eventType,
+                UUID.randomUUID(), EventStatus.PENDING, eventType, aggregateKey,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 -1, null, createdAt, null
         );
@@ -486,7 +549,7 @@ public class AbstractOutboxRepositoryIntegrationTests {
 
     private OutboxEvent buildEventWithRetry(UUID id, EventStatus status, int retryCount, Duration retryDelay) {
         OutboxEvent event = new OutboxEvent(
-                id, status, "ORDER_CREATED",
+                id, status, "ORDER_CREATED", null,
                 "io.example.OrderCreated", "{\"orderId\":\"123\"}",
                 retryCount, null, null, null
         );

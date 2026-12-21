@@ -35,6 +35,18 @@ class PostgreSqlAbstractOutboxDlqApiRepositoryIntegrationTests extends BaseDlqAp
     }
 
     @Test
+    @DisplayName("IT findById() when the event has an aggregate key should return it")
+    void findById_whenEventHasAggregateKey_shouldReturnIt() {
+        delegate.findById_whenEventHasAggregateKey_shouldReturnIt();
+    }
+
+    @Test
+    @DisplayName("IT findById() when the event has no aggregate key should return a null key")
+    void findById_whenEventHasNoAggregateKey_shouldReturnNullKey() {
+        delegate.findById_whenEventHasNoAggregateKey_shouldReturnNullKey();
+    }
+
+    @Test
     @DisplayName("IT findByIdForUpdate() for not existing id should return empty")
     void findByIdForUpdate_notExisting_returnsEmpty() {
         delegate.findByIdForUpdate_notExisting_returnsEmpty();

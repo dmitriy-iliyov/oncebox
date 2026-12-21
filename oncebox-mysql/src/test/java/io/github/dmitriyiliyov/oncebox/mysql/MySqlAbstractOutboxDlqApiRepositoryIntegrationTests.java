@@ -232,6 +232,18 @@ class MySqlAbstractOutboxDlqApiRepositoryIntegrationTests extends BaseDlqApiMySq
     }
 
     @Test
+    @DisplayName("IT findById() when the event has an aggregate key should return it")
+    void findById_whenEventHasAggregateKey_shouldReturnIt() {
+        delegate.findById_whenEventHasAggregateKey_shouldReturnIt();
+    }
+
+    @Test
+    @DisplayName("IT findById() when the event has no aggregate key should return a null key")
+    void findById_whenEventHasNoAggregateKey_shouldReturnNullKey() {
+        delegate.findById_whenEventHasNoAggregateKey_shouldReturnNullKey();
+    }
+
+    @Test
     @DisplayName("IT findBatch() by eventType should return only matching type")
     void findBatch_byEventType_returnsOnlyMatchingType() {
         delegate.findBatch_byEventType_returnsOnlyMatchingType();
