@@ -2,10 +2,12 @@ package io.github.dmitriyiliyov.oncebox.tests.e2e.consume;
 
 import io.github.dmitriyiliyov.oncebox.tests.e2e.repository.TestOutboxRepository;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -20,6 +22,7 @@ public class RecordingBusinessOperation {
     private final TestOutboxRepository repository;
     private final Map<UUID, AtomicInteger> deliveries = new ConcurrentHashMap<>();
     private final Map<UUID, AtomicInteger> runs = new ConcurrentHashMap<>();
+    private final Map<UUID, List<String>> recordKeys = new ConcurrentHashMap<>();
     private final Set<UUID> failingFirstRun = ConcurrentHashMap.newKeySet();
 
     public RecordingBusinessOperation(TestOutboxRepository repository) {
@@ -28,6 +31,13 @@ public class RecordingBusinessOperation {
 
     public void recordDelivery(UUID verifyId) {
         deliveries.computeIfAbsent(verifyId, id -> new AtomicInteger()).incrementAndGet();
+    }
+
+    /**
+     * Remembers the key the record of a delivery arrived with, {@code null} for a record without one.
+     */
+    public void recordKey(UUID verifyId, String key) {
+        recordKeys.computeIfAbsent(verifyId, id -> new CopyOnWriteArrayList<>()).add(key);
     }
 
     public void run(UUID verifyId) {
@@ -51,6 +61,10 @@ public class RecordingBusinessOperation {
         return deliveries.values().stream().mapToInt(AtomicInteger::get).sum();
     }
 
+    public List<String> recordKeys(UUID verifyId) {
+        return recordKeys.getOrDefault(verifyId, List.of());
+    }
+
     public int runs(UUID verifyId) {
         AtomicInteger count = runs.get(verifyId);
         return count == null ? 0 : count.get();
@@ -63,6 +77,7 @@ public class RecordingBusinessOperation {
     public void clear() {
         deliveries.clear();
         runs.clear();
+        recordKeys.clear();
         failingFirstRun.clear();
     }
 }

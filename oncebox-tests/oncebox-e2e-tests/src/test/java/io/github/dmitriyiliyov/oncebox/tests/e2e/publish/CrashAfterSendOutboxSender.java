@@ -32,8 +32,8 @@ public class CrashAfterSendOutboxSender implements OutboxSender {
     }
 
     @Override
-    public SenderResult sendEvents(String topic, List<OutboxEvent> events) {
-        SenderResult result = delegate.sendEvents(topic, events);
+    public SenderResult sendEvents(String topic, boolean ordered, List<OutboxEvent> events) {
+        SenderResult result = delegate.sendEvents(topic, ordered, events);
         acknowledgedSends.addAndGet(result.processedIds().size());
         if (crashing.get()) {
             throw new SimulatedPublisherCrash(result.processedIds().size(), events.size());

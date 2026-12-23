@@ -33,6 +33,14 @@ public class PublisherBusinessService {
     }
 
     @Transactional
+    public BusinessEvent saveAndPublishOrdered(String eventType, Object aggregateKey) {
+        BusinessEvent event = BusinessEvent.of();
+        repository.saveProducedBusiness(event.verifyId());
+        publisher.publishOrdered(eventType, aggregateKey, event);
+        return event;
+    }
+
+    @Transactional
     public List<BusinessEvent> saveBatchAndPublish(String eventType, int count) {
         List<BusinessEvent> events = Stream.generate(BusinessEvent::of).limit(count).toList();
         events.forEach(event -> repository.saveProducedBusiness(event.verifyId()));

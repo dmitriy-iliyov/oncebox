@@ -7,6 +7,7 @@ import io.github.dmitriyiliyov.oncebox.tests.e2e.domain.E2eEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
 
 public class KafkaConsumerBusinessService {
@@ -42,6 +43,10 @@ public class KafkaConsumerBusinessService {
     }
 
     private void consume(IdempotentConsumer consumer, Message<BusinessEvent> message) {
+        operation.recordKey(
+                message.getPayload().verifyId(),
+                message.getHeaders().get(KafkaHeaders.RECEIVED_KEY, String.class)
+        );
         operation.recordDelivery(message.getPayload().verifyId());
         try {
             consumer.consume(

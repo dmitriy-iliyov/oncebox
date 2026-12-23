@@ -20,6 +20,7 @@ public final class E2eEvents {
     public static final String RETRY_EVENT = "e2e-retry-event";
     public static final String DLQ_EVENT = "e2e-dlq-event";
     public static final String AT_MOST_ONCE_EVENT = "e2e-at-most-once-event";
+    public static final String ORDERED_EVENT = "e2e-ordered-event";
 
     private E2eEvents() {}
 }

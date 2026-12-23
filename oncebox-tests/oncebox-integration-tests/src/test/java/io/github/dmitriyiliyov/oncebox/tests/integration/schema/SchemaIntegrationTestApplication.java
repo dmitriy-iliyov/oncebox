@@ -11,6 +11,6 @@ public class SchemaIntegrationTestApplication {
 
     @Bean
     OutboxSender schemaOutboxSender() {
-        return (topic, events) -> SenderResult.empty();
+        return (topic, ordered, events) -> SenderResult.empty();
     }
 }
