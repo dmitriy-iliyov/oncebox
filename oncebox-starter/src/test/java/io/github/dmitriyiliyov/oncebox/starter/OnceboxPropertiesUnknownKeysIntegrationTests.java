@@ -194,6 +194,24 @@ class OnceboxPropertiesUnknownKeysIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT binding when 'mappings-or-empty' is set next to the inbox mappings should fail naming the key")
+    void binding_whenMappingsOrEmptyIsSetNextToMappings_shouldFailNamingTheKey() {
+        // when / then
+        runner()
+                .withPropertyValues(
+                        "oncebox.inbox.enabled=true",
+                        "oncebox.inbox.source.type=kafka",
+                        "oncebox.inbox.mappings.order-created=java.lang.String",
+                        "oncebox.inbox.mappings-or-empty.order-paid=java.lang.String"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(unboundNames(context.getStartupFailure()))
+                            .containsExactly("oncebox.inbox.mappings-or-empty.order-paid");
+                });
+    }
+
+    @Test
     @DisplayName("IT binding when known keys are written in camelCase and indexed forms should bind")
     void binding_whenKnownKeysUseRelaxedForms_shouldBind() {
         // when / then

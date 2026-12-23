@@ -199,7 +199,7 @@ class InboxKafkaAutoConfigurationUnitTests {
     @DisplayName("UT inboxKafkaRecordMessageConverter() when mappings are absent and flag is default should fail naming 'inbox.mappings'")
     void inboxKafkaRecordMessageConverter_whenMappingsAreAbsentAndFlagIsDefault_shouldFailNamingMappings() {
         // given
-        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of());
+        when(inboxProperties.mappingsOrEmpty()).thenReturn(Map.of());
         when(inboxProperties.failOnEmptyMappings()).thenReturn(true);
 
         // when / then
@@ -214,7 +214,7 @@ class InboxKafkaAutoConfigurationUnitTests {
     @DisplayName("UT inboxKafkaRecordMessageConverter() when mappings are absent and 'fail-on-empty-mappings=false' should create converter")
     void inboxKafkaRecordMessageConverter_whenMappingsAreAbsentAndFailOnEmptyMappingsIsFalse_shouldCreateConverter() {
         // given
-        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of());
+        when(inboxProperties.mappingsOrEmpty()).thenReturn(Map.of());
         when(inboxProperties.failOnEmptyMappings()).thenReturn(false);
 
         // when
@@ -228,7 +228,7 @@ class InboxKafkaAutoConfigurationUnitTests {
     @DisplayName("UT inboxKafkaRecordMessageConverter() when mappings are present should map the event type header to its class")
     void inboxKafkaRecordMessageConverter_whenMappingsArePresent_shouldMapEventTypeToItsClass() {
         // given
-        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of("test-event", TestEvent.class));
+        when(inboxProperties.mappingsOrEmpty()).thenReturn(Map.of("test-event", TestEvent.class));
 
         // when
         RecordMessageConverter result = tested.inboxKafkaRecordMessageConverter(new ObjectMapper());

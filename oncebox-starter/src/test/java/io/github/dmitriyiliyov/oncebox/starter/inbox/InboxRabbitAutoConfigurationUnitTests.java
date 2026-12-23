@@ -35,7 +35,7 @@ class InboxRabbitAutoConfigurationUnitTests {
     @DisplayName("UT inboxRabbitMessageConverter() when mappings are absent and flag is default should fail naming 'inbox.mappings'")
     void inboxRabbitMessageConverter_whenMappingsAreAbsentAndFlagIsDefault_shouldFailNamingMappings() {
         // given
-        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of());
+        when(inboxProperties.mappingsOrEmpty()).thenReturn(Map.of());
         when(inboxProperties.failOnEmptyMappings()).thenReturn(true);
 
         // when / then
@@ -50,7 +50,7 @@ class InboxRabbitAutoConfigurationUnitTests {
     @DisplayName("UT inboxRabbitMessageConverter() when mappings are absent and 'fail-on-empty-mappings=false' should create converter")
     void inboxRabbitMessageConverter_whenMappingsAreAbsentAndFailOnEmptyMappingsIsFalse_shouldCreateConverter() {
         // given
-        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of());
+        when(inboxProperties.mappingsOrEmpty()).thenReturn(Map.of());
         when(inboxProperties.failOnEmptyMappings()).thenReturn(false);
 
         // when
@@ -64,7 +64,7 @@ class InboxRabbitAutoConfigurationUnitTests {
     @DisplayName("UT inboxRabbitMessageConverter() when mappings are present should map the event type header to its class")
     void inboxRabbitMessageConverter_whenMappingsArePresent_shouldMapEventTypeToItsClass() {
         // given
-        when(inboxProperties.getMappingsOrEmpty()).thenReturn(Map.of("test-event", TestEvent.class));
+        when(inboxProperties.mappingsOrEmpty()).thenReturn(Map.of("test-event", TestEvent.class));
 
         // when
         MessageConverter result = tested.inboxRabbitMessageConverter(new ObjectMapper());

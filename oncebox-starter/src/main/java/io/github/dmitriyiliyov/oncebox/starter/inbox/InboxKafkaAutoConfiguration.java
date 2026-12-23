@@ -53,7 +53,7 @@ public class InboxKafkaAutoConfiguration {
         DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
         typeMapper.setTypePrecedence(Jackson2JavaTypeMapper.TypePrecedence.TYPE_ID);
         typeMapper.setClassIdFieldName(OnceboxHeaders.EVENT_TYPE.getValue());
-        typeMapper.setIdClassMapping(inboxProperties.getMappingsOrEmpty());
+        typeMapper.setIdClassMapping(inboxProperties.mappingsOrEmpty());
 
         converter.setTypeMapper(typeMapper);
         return converter;

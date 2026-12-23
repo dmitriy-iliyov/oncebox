@@ -145,7 +145,7 @@ public class InboxProperties {
                 '}';
     }
 
-    public Map<String, Class<?>> getMappingsOrEmpty() {
+    public Map<String, Class<?>> mappingsOrEmpty() {
         return mappings == null ? Collections.emptyMap() : mappings;
     }
 

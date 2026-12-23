@@ -10,7 +10,7 @@ public final class InboxAbsentMappingChecker {
     private InboxAbsentMappingChecker() { }
 
     public static void check(InboxProperties properties) {
-        if (properties.getMappingsOrEmpty().isEmpty()) {
+        if (properties.mappingsOrEmpty().isEmpty()) {
             if (properties.failOnEmptyMappings()) {
                 throw new IllegalStateException("""
                         Inbox is configured without 'inbox.mappings': the inbox message converter maps an event \
