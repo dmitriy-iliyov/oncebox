@@ -94,6 +94,26 @@ class OutboxKafkaAutoConfigurationUnitTests {
     }
 
     @Test
+    @DisplayName("UT kafkaOutboxSender() when bean name is blank should resolve the only template by type")
+    void kafkaOutboxSender_whenBeanNameIsBlank_shouldResolveTheOnlyTemplateByType() {
+        // given
+        when(senderProperties.getBeanName()).thenReturn("  ");
+        when(context.getBeanNamesForType(KafkaTemplate.class)).thenReturn(new String[]{BEAN_NAME});
+        when(context.containsBean(BEAN_NAME)).thenReturn(true);
+        when(context.getBean(BEAN_NAME, KafkaTemplate.class)).thenReturn(kafkaTemplate);
+        RecordingTemplateChecker checker = new RecordingTemplateChecker();
+
+        // when
+        OutboxSender result = tested.kafkaOutboxSender(context, List.of(checker));
+
+        // then
+        assertThat(result).isInstanceOf(KafkaOutboxSender.class)
+                .hasFieldOrPropertyWithValue("kafkaTemplate", kafkaTemplate);
+        assertThat(checker.checked).containsExactly(Map.entry(BEAN_NAME, kafkaTemplate));
+        verify(senderProperties).setBeanName(BEAN_NAME);
+    }
+
+    @Test
     @DisplayName("UT kafkaOutboxSender() when a check fails should not create sender")
     void kafkaOutboxSender_whenCheckFails_shouldNotCreateSender() {
         // given

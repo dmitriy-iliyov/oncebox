@@ -81,6 +81,24 @@ public class OutboxRabbitAutoConfigurationUnitTests {
     }
 
     @Test
+    @DisplayName("UT rabbitOutboxSender() when bean name is blank should resolve the only template by type")
+    void rabbitOutboxSender_whenBeanNameIsBlank_shouldResolveTheOnlyTemplateByType() {
+        // given
+        when(senderProperties.getBeanName()).thenReturn("  ");
+        when(context.getBeanNamesForType(RabbitTemplate.class)).thenReturn(new String[]{"resolvedRabbitBean"});
+        when(context.containsBean("resolvedRabbitBean")).thenReturn(true);
+        when(context.getBean("resolvedRabbitBean", RabbitTemplate.class)).thenReturn(rabbitTemplate);
+
+        // when
+        OutboxSender result = config.rabbitOutboxSender(context);
+
+        // then
+        assertThat(result).isInstanceOf(RabbitOutboxSender.class)
+                .hasFieldOrPropertyWithValue("rabbitTemplate", rabbitTemplate);
+        verify(senderProperties).setBeanName("resolvedRabbitBean");
+    }
+
+    @Test
     @DisplayName("UT rabbitOutboxSender throws IllegalStateException when implicit resolution finds zero beans")
     void rabbitOutboxSender_implicitResolutionZeroBeans_throwsException() {
         when(senderProperties.getBeanName()).thenReturn(null);

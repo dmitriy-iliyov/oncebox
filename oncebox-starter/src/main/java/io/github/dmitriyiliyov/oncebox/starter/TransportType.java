@@ -1,5 +1,7 @@
 package io.github.dmitriyiliyov.oncebox.starter;
 
+import io.github.dmitriyiliyov.oncebox.core.utils.StringUtils;
+
 /**
  * Message brokers oncebox sends events through.
  */
@@ -12,7 +14,7 @@ public enum TransportType {
      * @throws IllegalArgumentException if the value is {@code null}, blank or not a transport type
      */
     public static TransportType fromString(String value) {
-        if (value == null || value.isBlank()) {
+        if (StringUtils.isBlank(value)) {
             throw new IllegalArgumentException("TransportType is null or blank");
         }
         try {

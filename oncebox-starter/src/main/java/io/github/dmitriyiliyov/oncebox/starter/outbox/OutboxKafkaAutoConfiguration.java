@@ -1,6 +1,7 @@
 package io.github.dmitriyiliyov.oncebox.starter.outbox;
 
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxSender;
+import io.github.dmitriyiliyov.oncebox.core.utils.StringUtils;
 import io.github.dmitriyiliyov.oncebox.kafka.KafkaOutboxSender;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.Serializer;
@@ -46,7 +47,7 @@ public class OutboxKafkaAutoConfiguration {
         OutboxProperties.SenderProperties senderProperties = outboxProperties.getSender();
         String beanName = senderProperties.getBeanName();
         KafkaTemplate<String, String> kafkaTemplate;
-        if (beanName == null || beanName.isEmpty()) {
+        if (StringUtils.isBlank(beanName)) {
             log.warn("'sender.bean-name' is not specified, resolving the template by type");
             String [] beanNames = context.getBeanNamesForType(KafkaTemplate.class);
             if (beanNames.length == 0) {

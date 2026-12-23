@@ -1,5 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.aop;
 
+import io.github.dmitriyiliyov.oncebox.core.utils.StringUtils;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.Aspect;
@@ -89,12 +90,12 @@ public class OutboxPublishAdvisor {
     }
 
     private boolean isPayloadValid(String payload) {
-        return payload != null && !payload.isBlank() && !payload.equals("#result");
+        return !StringUtils.isBlank(payload) && !payload.equals("#result");
     }
 
     private Object resolveAggregateKey(OutboxPublish outboxPublish, EvaluationContext context) {
         String spel = outboxPublish.aggregateKey();
-        if (spel == null || spel.isBlank()) {
+        if (StringUtils.isBlank(spel)) {
             return null;
         }
         Object aggregateKey = expressionParser.parseExpression(spel).getValue(context);

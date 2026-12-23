@@ -1,5 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.starter;
 
+import io.github.dmitriyiliyov.oncebox.core.utils.StringUtils;
 import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.jdbc.support.MetaDataAccessException;
 
@@ -30,7 +31,7 @@ public enum DatabaseType {
      * @throws IllegalArgumentException if the value is {@code null}, blank or names an unsupported database
      */
     public static DatabaseType fromString(String value) {
-        if (value == null || value.isBlank()) {
+        if (StringUtils.isBlank(value)) {
             throw new IllegalArgumentException("DatabaseType is null, empty or blank");
         }
         try {

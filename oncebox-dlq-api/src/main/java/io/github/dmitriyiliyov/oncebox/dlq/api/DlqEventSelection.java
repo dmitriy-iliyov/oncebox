@@ -1,6 +1,7 @@
 package io.github.dmitriyiliyov.oncebox.dlq.api;
 
 import io.github.dmitriyiliyov.oncebox.core.utils.SetUtils;
+import io.github.dmitriyiliyov.oncebox.core.utils.StringUtils;
 
 import java.util.List;
 import java.util.Set;
@@ -22,6 +23,6 @@ public interface DlqEventSelection {
     }
 
     default boolean hasValidEventType() {
-        return eventType() != null && !eventType().isBlank();
+        return !StringUtils.isBlank(eventType());
     }
 }

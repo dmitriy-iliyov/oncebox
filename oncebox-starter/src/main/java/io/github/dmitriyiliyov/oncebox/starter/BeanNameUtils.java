@@ -1,5 +1,7 @@
 package io.github.dmitriyiliyov.oncebox.starter;
 
+import io.github.dmitriyiliyov.oncebox.core.utils.StringUtils;
+
 public final class BeanNameUtils {
 
     private static final String DEFAULT_BEAN_NAME = "defaultEvent";
@@ -7,7 +9,7 @@ public final class BeanNameUtils {
     private BeanNameUtils() {}
 
     public static String toBeanName(String eventType, String suffix) {
-        if (eventType == null || eventType.isBlank()) {
+        if (StringUtils.isBlank(eventType)) {
             throw new IllegalArgumentException("eventType cannot be null or blank");
         }
         String cleaned = eventType.trim();
