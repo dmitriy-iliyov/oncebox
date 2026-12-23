@@ -175,22 +175,18 @@ class OutboxOrderedEventsIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT context() when the user defines an EventOrderChecker should have the publisher and the interceptor consult it")
-    void context_whenUserDefinesEventOrderChecker_shouldHavePublisherAndInterceptorConsultIt() {
+    @DisplayName("IT context() when the user defines an EventOrderChecker should have the interceptor consult it")
+    void context_whenUserDefinesEventOrderChecker_shouldHaveInterceptorConsultIt() {
         runner.withBean("customEventOrderChecker", EventOrderChecker.class, () -> Mockito.mock(EventOrderChecker.class))
                 .run(context -> {
                     // given
                     EventOrderChecker custom = context.getBean(EventOrderChecker.class);
-                    OrderCreated published = new OrderCreated("order-1");
                     OrderShipped intercepted = new OrderShipped("order-2");
 
                     // when
-                    assertThatThrownBy(() -> context.getBean(OutboxPublisher.class).publishOrdered(ORDERED_TYPE, published))
-                            .isInstanceOf(IllegalArgumentException.class);
-                    context.getBean(OutboxPublishInterceptor.class).intercept(ORDERED_TYPE, null, intercepted);
+                    context.getBean(OutboxPublishInterceptor.class).intercept(UNORDERED_TYPE, null, intercepted);
 
                     // then
-                    verify(custom).isOrdered(published);
                     verify(custom).isOrdered(intercepted);
                 });
     }

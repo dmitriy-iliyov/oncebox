@@ -14,11 +14,10 @@ public final class AggregateKeyUtils {
     private AggregateKeyUtils() { }
 
     public static boolean supports(Object aggregateKey) {
-        Objects.requireNonNull(aggregateKey, "aggregateKey cannot be null");
         return SUPPORTS_TYPES.contains(aggregateKey.getClass());
     }
 
-    public static void throwIfNotSupports(Object aggregateKey) {
+    public static void validate(Object aggregateKey) {
         if (!AggregateKeyUtils.supports(aggregateKey)) {
             throw new IllegalArgumentException("aggregateKey of type %s is not supported, expected one of %s".formatted(
                     aggregateKey.getClass().getSimpleName(),

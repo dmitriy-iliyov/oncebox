@@ -28,11 +28,11 @@ public interface OutboxPublisher {
      *                                  blank, not configured or not ordered, or if the key is of an unsupported
      *                                  type.
      */
-    <T> void publishOrdered(String eventType, T event);
+    <T extends OrderedEvent> void publishOrdered(String eventType, T event);
 
     /**
      * Publishes a list of {@link OrderedEvent}s, each under the key it carries. An empty list saves nothing, but
-     * {@code eventType} is still checked to be configured.
+     * {@code eventType} is still checked.
      * <p>
      * An element whose key is of an unsupported type fails the whole call, and none of the list is
      * saved.
@@ -45,7 +45,7 @@ public interface OutboxPublisher {
      *                                  blank, not configured or not ordered, or if a key is of an unsupported
      *                                  type.
      */
-    <T> void publishOrdered(String eventType, List<T> events);
+    <T extends OrderedEvent> void publishOrdered(String eventType, List<T> events);
 
     /**
      * Publishes a single event of an ordered event type under the given aggregate key.
@@ -79,7 +79,7 @@ public interface OutboxPublisher {
     <T> void publishOrdered(String eventType, Object aggregateKey, List<T> events);
 
     /**
-     * Publishes a single event to the outbox.
+     * Publishes a single event of an unordered event type, without an aggregate key.
      * <p>
      * The event is serialized and saved to the outbox table.
      * The caller must hold an active transaction: the event is committed or rolled back together with the
@@ -89,12 +89,13 @@ public interface OutboxPublisher {
      * @param event     the event payload.
      * @param <T>       the type of the event payload.
      * @throws NullPointerException     if {@code eventType} or {@code event} is {@code null}.
-     * @throws IllegalArgumentException if {@code eventType} is blank or not configured.
+     * @throws IllegalArgumentException if {@code eventType} is blank, not configured or configured with
+     *                                  {@code ordered}.
      */
     <T> void publish(String eventType, T event);
 
     /**
-     * Publishes a list of events to the outbox.
+     * Publishes a list of events of an unordered event type, without an aggregate key.
      * <p>
      * The caller must hold an active transaction: the events are committed or rolled back together with the
      * change that produced them.
@@ -104,7 +105,8 @@ public interface OutboxPublisher {
      * @param events    a list of event payloads.
      * @param <T>       the type of the event payloads.
      * @throws NullPointerException     if {@code eventType}, {@code events} or an element is {@code null}.
-     * @throws IllegalArgumentException if {@code eventType} is blank or not configured.
+     * @throws IllegalArgumentException if {@code eventType} is blank, not configured or configured with
+     *                                  {@code ordered}.
      */
     <T> void publish(String eventType, List<T> events);
 }

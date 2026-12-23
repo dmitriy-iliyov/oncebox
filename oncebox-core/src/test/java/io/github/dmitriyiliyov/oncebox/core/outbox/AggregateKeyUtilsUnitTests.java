@@ -27,23 +27,15 @@ class AggregateKeyUtilsUnitTests {
     }
 
     @Test
-    @DisplayName("UT supports() when the key is null should throw NullPointerException")
-    void supports_whenKeyIsNull_shouldThrowNullPointerException() {
-        assertThatThrownBy(() -> AggregateKeyUtils.supports(null))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("aggregateKey cannot be null");
+    @DisplayName("UT validate() when the key is supported should pass")
+    void validate_whenKeyIsSupported_shouldPass() {
+        assertThatCode(() -> AggregateKeyUtils.validate(42L)).doesNotThrowAnyException();
     }
 
     @Test
-    @DisplayName("UT throwIfNotSupports() when the key is supported should pass")
-    void throwIfNotSupports_whenKeyIsSupported_shouldPass() {
-        assertThatCode(() -> AggregateKeyUtils.throwIfNotSupports(42L)).doesNotThrowAnyException();
-    }
-
-    @Test
-    @DisplayName("UT throwIfNotSupports() when the key is not supported should name its type and the supported ones")
-    void throwIfNotSupports_whenKeyIsNotSupported_shouldThrowIllegalArgumentException() {
-        assertThatThrownBy(() -> AggregateKeyUtils.throwIfNotSupports(new Object()))
+    @DisplayName("UT validate() when the key is not supported should name its type and the supported ones")
+    void validate_whenKeyIsNotSupported_shouldThrowIllegalArgumentException() {
+        assertThatThrownBy(() -> AggregateKeyUtils.validate(new Object()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("aggregateKey of type Object is not supported, expected one of [Integer, Long, UUID, String]");
     }

@@ -68,7 +68,6 @@ class OutboxPublishingComponentTests {
         manager = new DefaultOutboxManager(repository);
         publisher = new DefaultOutboxPublisher(
                 properties,
-                new DefaultEventOrderChecker(),
                 new JacksonOutboxSerializer(new ObjectMapper(), new UuidV7Generator()),
                 manager
         );

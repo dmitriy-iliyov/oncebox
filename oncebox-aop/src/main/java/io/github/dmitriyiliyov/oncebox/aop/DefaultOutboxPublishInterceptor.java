@@ -1,6 +1,7 @@
 package io.github.dmitriyiliyov.oncebox.aop;
 
 import io.github.dmitriyiliyov.oncebox.core.outbox.EventOrderChecker;
+import io.github.dmitriyiliyov.oncebox.core.outbox.OrderedEvent;
 import io.github.dmitriyiliyov.oncebox.core.outbox.OutboxPublisher;
 
 import java.util.List;
@@ -27,13 +28,13 @@ public class DefaultOutboxPublishInterceptor implements OutboxPublishInterceptor
         } else {
             if (payload instanceof List<?> events) {
                 if (orderChecker.consistsOfOrdered(events)) {
-                    publisher.publishOrdered(eventType, events);
+                    publisher.publishOrdered(eventType, (List<? extends OrderedEvent>) events);
                     return;
                 }
                 publisher.publish(eventType, events);
             } else {
                 if (orderChecker.isOrdered(payload)) {
-                    publisher.publishOrdered(eventType, payload);
+                    publisher.publishOrdered(eventType, (OrderedEvent) payload);
                     return;
                 }
                 publisher.publish(eventType, payload);

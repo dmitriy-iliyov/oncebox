@@ -30,9 +30,6 @@ class DefaultOutboxPublisherUnitTests {
     OutboxPropertiesHolder properties;
 
     @Mock
-    EventOrderChecker orderChecker;
-
-    @Mock
     OutboxSerializer serializer;
 
     @Mock
@@ -53,23 +50,15 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT constructor when properties is null should throw NullPointerException")
     void constructor_whenPropertiesIsNull_shouldThrowNullPointerException() {
-        assertThatThrownBy(() -> new DefaultOutboxPublisher(null, orderChecker, serializer, manager))
+        assertThatThrownBy(() -> new DefaultOutboxPublisher(null, serializer, manager))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("properties cannot be null");
     }
 
     @Test
-    @DisplayName("UT constructor when orderChecker is null should throw NullPointerException")
-    void constructor_whenOrderCheckerIsNull_shouldThrowNullPointerException() {
-        assertThatThrownBy(() -> new DefaultOutboxPublisher(properties, null, serializer, manager))
-                .isInstanceOf(NullPointerException.class)
-                .hasMessage("orderChecker cannot be null");
-    }
-
-    @Test
     @DisplayName("UT constructor when serializer is null should throw NullPointerException")
     void constructor_whenSerializerIsNull_shouldThrowNullPointerException() {
-        assertThatThrownBy(() -> new DefaultOutboxPublisher(properties, orderChecker, null, manager))
+        assertThatThrownBy(() -> new DefaultOutboxPublisher(properties, null, manager))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("serializer cannot be null");
     }
@@ -77,7 +66,7 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT constructor when manager is null should throw NullPointerException")
     void constructor_whenManagerIsNull_shouldThrowNullPointerException() {
-        assertThatThrownBy(() -> new DefaultOutboxPublisher(properties, orderChecker, serializer, null))
+        assertThatThrownBy(() -> new DefaultOutboxPublisher(properties, serializer, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("manager cannot be null");
     }
@@ -88,10 +77,10 @@ class DefaultOutboxPublisherUnitTests {
         // given
         PlainEvent event = new PlainEvent("a");
         OutboxEvent serialized = mock(OutboxEvent.class);
-        when(serializer.serialize(EVENT_TYPE, event)).thenReturn(serialized);
+        when(serializer.serialize(UNORDERED_TYPE, event)).thenReturn(serialized);
 
         // when
-        tested.publish(EVENT_TYPE, event);
+        tested.publish(UNORDERED_TYPE, event);
 
         // then
         verify(manager).save(serialized);
@@ -101,7 +90,7 @@ class DefaultOutboxPublisherUnitTests {
     @DisplayName("UT publish() when the event is null should throw NullPointerException and save nothing")
     void publish_whenEventIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // when / then
-        assertThatThrownBy(() -> tested.publish(EVENT_TYPE, (Object) null))
+        assertThatThrownBy(() -> tested.publish(UNORDERED_TYPE, (Object) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("event cannot be null");
         verifyNoInteractions(serializer, manager);
@@ -138,6 +127,16 @@ class DefaultOutboxPublisherUnitTests {
     }
 
     @Test
+    @DisplayName("UT publish() when eventType is ordered should throw IAE and save nothing")
+    void publish_whenEventTypeIsOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.publish(EVENT_TYPE, new PlainEvent("a")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Event type 'order-created' in 'outbox.events' is ordered, use publishOrdered() instead");
+        verifyNoInteractions(serializer, manager);
+    }
+
+    @Test
     @DisplayName("UT publish(List) should save every event serialized, in the order given")
     void publishList_whenEventTypeIsConfigured_shouldSaveEverySerializedEventInOrder() {
         // given
@@ -145,11 +144,11 @@ class DefaultOutboxPublisherUnitTests {
         PlainEvent second = new PlainEvent("b");
         OutboxEvent firstSerialized = mock(OutboxEvent.class);
         OutboxEvent secondSerialized = mock(OutboxEvent.class);
-        when(serializer.serialize(EVENT_TYPE, first)).thenReturn(firstSerialized);
-        when(serializer.serialize(EVENT_TYPE, second)).thenReturn(secondSerialized);
+        when(serializer.serialize(UNORDERED_TYPE, first)).thenReturn(firstSerialized);
+        when(serializer.serialize(UNORDERED_TYPE, second)).thenReturn(secondSerialized);
 
         // when
-        tested.publish(EVENT_TYPE, List.of(first, second));
+        tested.publish(UNORDERED_TYPE, List.of(first, second));
 
         // then
         verify(manager).saveBatch(List.of(firstSerialized, secondSerialized));
@@ -159,7 +158,7 @@ class DefaultOutboxPublisherUnitTests {
     @DisplayName("UT publish(List) when the list is null should throw NullPointerException and save nothing")
     void publishList_whenListIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // when / then
-        assertThatThrownBy(() -> tested.publish(EVENT_TYPE, (List<Object>) null))
+        assertThatThrownBy(() -> tested.publish(UNORDERED_TYPE, (List<Object>) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("events cannot be null");
         verifyNoInteractions(serializer, manager);
@@ -169,7 +168,7 @@ class DefaultOutboxPublisherUnitTests {
     @DisplayName("UT publish(List) when the list is empty should save nothing")
     void publishList_whenListIsEmpty_shouldSaveNothing() {
         // when
-        tested.publish(EVENT_TYPE, List.of());
+        tested.publish(UNORDERED_TYPE, List.of());
 
         // then
         verifyNoInteractions(serializer, manager);
@@ -216,16 +215,36 @@ class DefaultOutboxPublisherUnitTests {
     }
 
     @Test
+    @DisplayName("UT publish(List) when the list is empty and eventType is ordered should throw IAE and save nothing")
+    void publishList_whenListIsEmptyAndEventTypeIsOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.publish(EVENT_TYPE, List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Event type 'order-created' in 'outbox.events' is ordered, use publishOrdered() instead");
+        verifyNoInteractions(serializer, manager);
+    }
+
+    @Test
     @DisplayName("UT publish(List) when an element is null should throw NullPointerException and save nothing")
     void publishList_whenElementIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // given
         List<PlainEvent> events = Arrays.asList(new PlainEvent("a"), null);
 
         // when / then
-        assertThatThrownBy(() -> tested.publish(EVENT_TYPE, events))
+        assertThatThrownBy(() -> tested.publish(UNORDERED_TYPE, events))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("event cannot be null");
         verifyNoInteractions(manager);
+    }
+
+    @Test
+    @DisplayName("UT publish(List) when eventType is ordered should throw IAE and save nothing")
+    void publishList_whenEventTypeIsOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.publish(EVENT_TYPE, List.of(new PlainEvent("a"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Event type 'order-created' in 'outbox.events' is ordered, use publishOrdered() instead");
+        verifyNoInteractions(serializer, manager);
     }
 
     @Test
@@ -361,7 +380,6 @@ class DefaultOutboxPublisherUnitTests {
 
         // then
         verify(manager).saveBatch(List.of(serialized));
-        verifyNoInteractions(orderChecker);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -486,12 +504,8 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT publishOrdered() when eventType is blank should throw IAE and save nothing")
     void publishOrdered_whenEventTypeIsBlank_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        KeyedEvent event = new KeyedEvent(42L);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
-
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(" ", event))
+        assertThatThrownBy(() -> tested.publishOrdered(" ", new KeyedEvent(42L)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("eventType cannot be blank");
         verifyNoInteractions(serializer, manager);
@@ -500,12 +514,8 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT publishOrdered() when eventType is null should throw NullPointerException and save nothing")
     void publishOrdered_whenEventTypeIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
-        // given
-        KeyedEvent event = new KeyedEvent(42L);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
-
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(null, event))
+        assertThatThrownBy(() -> tested.publishOrdered(null, new KeyedEvent(42L)))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("eventType cannot be null");
         verifyNoInteractions(serializer, manager);
@@ -514,12 +524,8 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT publishOrdered() when eventType is not configured should throw IAE and save nothing")
     void publishOrdered_whenEventTypeIsNotConfigured_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        KeyedEvent event = new KeyedEvent(42L);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
-
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(UNKNOWN_TYPE, event))
+        assertThatThrownBy(() -> tested.publishOrdered(UNKNOWN_TYPE, new KeyedEvent(42L)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No event type 'unknown' in 'outbox.events'");
         verifyNoInteractions(serializer, manager);
@@ -531,7 +537,6 @@ class DefaultOutboxPublisherUnitTests {
         // given
         KeyedEvent event = new KeyedEvent(42L);
         OutboxEvent serialized = mock(OutboxEvent.class);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
         when(serializer.serialize(EVENT_TYPE, 42L, event)).thenReturn(serialized);
 
         // when
@@ -542,26 +547,10 @@ class DefaultOutboxPublisherUnitTests {
     }
 
     @Test
-    @DisplayName("UT publishOrdered() when the event is not ordered should throw IAE and save nothing")
-    void publishOrdered_whenEventIsNotOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        PlainEvent event = new PlainEvent("a");
-        when(orderChecker.isOrdered(event)).thenReturn(false);
-
-        // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, event))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Event of type 'order-created' must implement OrderedEvent or be published with "
-                        + "an explicit aggregateKey, payloadType=" + PlainEvent.class.getName());
-        verifyNoInteractions(serializer, manager);
-    }
-
-    @Test
     @DisplayName("UT publishOrdered() when the event carries a null key should throw NullPointerException and save nothing")
     void publishOrdered_whenEventKeyIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // given
         KeyedEvent event = new KeyedEvent(null);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
 
         // when / then
         assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, event))
@@ -574,7 +563,7 @@ class DefaultOutboxPublisherUnitTests {
     @DisplayName("UT publishOrdered() when the event is null should throw NullPointerException and save nothing")
     void publishOrdered_whenEventIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, (Object) null))
+        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, (OrderedEvent) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("event cannot be null");
         verifyNoInteractions(serializer, manager);
@@ -583,12 +572,8 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT publishOrdered() when the event type is not ordered should throw IAE and save nothing")
     void publishOrdered_whenEventTypeIsNotOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        KeyedEvent event = new KeyedEvent(42L);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
-
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(UNORDERED_TYPE, event))
+        assertThatThrownBy(() -> tested.publishOrdered(UNORDERED_TYPE, new KeyedEvent(42L)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Event type 'user-created' in 'outbox.events' is unordered");
         verifyNoInteractions(serializer, manager);
@@ -603,7 +588,6 @@ class DefaultOutboxPublisherUnitTests {
         List<KeyedEvent> events = List.of(first, second);
         OutboxEvent firstSerialized = mock(OutboxEvent.class);
         OutboxEvent secondSerialized = mock(OutboxEvent.class);
-        when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
         when(serializer.serialize(EVENT_TYPE, "order-1", first)).thenReturn(firstSerialized);
         when(serializer.serialize(EVENT_TYPE, "order-2", second)).thenReturn(secondSerialized);
 
@@ -618,7 +602,7 @@ class DefaultOutboxPublisherUnitTests {
     @DisplayName("UT publishOrdered(List) when the list is null should throw NullPointerException and save nothing")
     void publishOrderedList_whenListIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, (List<Object>) null))
+        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, (List<OrderedEvent>) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("events cannot be null");
         verifyNoInteractions(serializer, manager);
@@ -635,28 +619,20 @@ class DefaultOutboxPublisherUnitTests {
     }
 
     @Test
-    @DisplayName("UT publishOrdered(List) when the events are not ordered should throw IAE and save nothing")
-    void publishOrderedList_whenEventsAreNotOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        List<PlainEvent> events = List.of(new PlainEvent("a"));
-        when(orderChecker.consistsOfOrdered(events)).thenReturn(false);
-
+    @DisplayName("UT publishOrdered(List) when the event type is not ordered should throw IAE and save nothing")
+    void publishOrderedList_whenEventTypeIsNotOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, events))
+        assertThatThrownBy(() -> tested.publishOrdered(UNORDERED_TYPE, List.of(new KeyedEvent("order-1"))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Events of type 'order-created' must implement OrderedEvent to be published as ordered");
+                .hasMessage("Event type 'user-created' in 'outbox.events' is unordered");
         verifyNoInteractions(serializer, manager);
     }
 
     @Test
-    @DisplayName("UT publishOrdered(List) when the event type is not ordered should throw IAE and save nothing")
-    void publishOrderedList_whenEventTypeIsNotOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        List<KeyedEvent> events = List.of(new KeyedEvent("order-1"));
-        when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
-
+    @DisplayName("UT publishOrdered(List) when the list is empty and the event type is not ordered should throw IAE and save nothing")
+    void publishOrderedList_whenListIsEmptyAndEventTypeIsNotOrdered_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(UNORDERED_TYPE, events))
+        assertThatThrownBy(() -> tested.publishOrdered(UNORDERED_TYPE, List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Event type 'user-created' in 'outbox.events' is unordered");
         verifyNoInteractions(serializer, manager);
@@ -667,7 +643,6 @@ class DefaultOutboxPublisherUnitTests {
     void publishOrderedList_whenOneKeyIsOfUnsupportedType_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
         // given
         List<KeyedEvent> events = List.of(new KeyedEvent("order-1"), new KeyedEvent(1.5d));
-        when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
         lenient().when(serializer.serialize(any(), any(), any())).thenReturn(mock(OutboxEvent.class));
 
         // when / then
@@ -682,12 +657,11 @@ class DefaultOutboxPublisherUnitTests {
     void publishOrderedList_whenElementIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // given
         List<KeyedEvent> events = Arrays.asList(new KeyedEvent("order-1"), null);
-        when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
 
         // when / then
         assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, events))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("event cannot be null, eventType=%s".formatted(EVENT_TYPE));
+                .hasMessage("event cannot be null");
         verifyNoInteractions(manager);
     }
 
@@ -696,25 +670,19 @@ class DefaultOutboxPublisherUnitTests {
     void publishOrderedList_whenElementKeyIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
         // given
         List<KeyedEvent> events = List.of(new KeyedEvent("order-1"), new KeyedEvent(null));
-        when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
 
         // when / then
         assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, events))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("aggregateKey cannot be null, eventType=order-created, payloadType="
-                        + KeyedEvent.class.getName());
+                .hasMessage("aggregateKey cannot be null");
         verifyNoInteractions(manager);
     }
 
     @Test
     @DisplayName("UT publishOrdered(List) when eventType is blank should throw IAE and save nothing")
     void publishOrderedList_whenEventTypeIsBlank_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        List<KeyedEvent> events = List.of(new KeyedEvent("order-1"));
-        lenient().when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
-
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered("  ", events))
+        assertThatThrownBy(() -> tested.publishOrdered("  ", List.of(new KeyedEvent("order-1"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("eventType cannot be blank");
         verifyNoInteractions(serializer, manager);
@@ -743,12 +711,8 @@ class DefaultOutboxPublisherUnitTests {
     @Test
     @DisplayName("UT publishOrdered(List) when eventType is not configured should throw IAE and save nothing")
     void publishOrderedList_whenEventTypeIsNotConfigured_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
-        // given
-        List<KeyedEvent> events = List.of(new KeyedEvent("order-1"));
-        lenient().when(orderChecker.consistsOfOrdered(events)).thenReturn(true);
-
         // when / then
-        assertThatThrownBy(() -> tested.publishOrdered(UNKNOWN_TYPE, events))
+        assertThatThrownBy(() -> tested.publishOrdered(UNKNOWN_TYPE, List.of(new KeyedEvent("order-1"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No event type 'unknown' in 'outbox.events'");
         verifyNoInteractions(serializer, manager);
@@ -759,7 +723,6 @@ class DefaultOutboxPublisherUnitTests {
     void publishOrdered_whenEventKeyIsOfUnsupportedType_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
         // given
         KeyedEvent event = new KeyedEvent(1.5d);
-        when(orderChecker.isOrdered(event)).thenReturn(true);
 
         // when / then
         assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, event))

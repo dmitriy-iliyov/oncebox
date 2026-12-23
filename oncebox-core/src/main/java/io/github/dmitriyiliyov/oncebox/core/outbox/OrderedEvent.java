@@ -3,7 +3,7 @@ package io.github.dmitriyiliyov.oncebox.core.outbox;
 /**
  * An event payload that carries its own aggregate key.
  * <p>
- * {@link OutboxPublisher#publishOrdered(String, Object)}, {@link OutboxPublisher#publishOrdered(String, java.util.List)}
+ * {@link OutboxPublisher#publishOrdered(String, OrderedEvent)}, {@link OutboxPublisher#publishOrdered(String, java.util.List)}
  * and an {@code @OutboxPublish} method without an {@code aggregateKey} publish such an event under the key it
  * returns.
  */
