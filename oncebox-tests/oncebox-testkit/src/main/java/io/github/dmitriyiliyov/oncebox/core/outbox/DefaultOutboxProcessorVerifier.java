@@ -3,6 +3,7 @@ package io.github.dmitriyiliyov.oncebox.core.outbox;
 import io.github.dmitriyiliyov.oncebox.core.utils.ResultSetMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -14,6 +15,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 public class DefaultOutboxProcessorVerifier {
+
+    private static final Duration MAX_DELAY = Duration.ofDays(7);
 
     private final JdbcTemplate jdbcTemplate;
     private final OutboxRepository outboxRepository;
@@ -165,6 +168,37 @@ public class DefaultOutboxProcessorVerifier {
         assertThat(failedIds).containsOnly(event.getId());
     }
 
+    /**
+     * With a delay of 10s and a multiplier of 3 an uncapped retry 22 is due after the year 9999, the last one MySQL can
+     * store.
+     */
+    public void process_whenRetryDelayPassesDateRangeOfMySql_shouldCapNextRetryAtMaxDelay() {
+        assertNextRetryIsCappedAtMaxDelay(21);
+    }
+
+    /**
+     * An uncapped retry 40 saturates the delay at {@link Long#MAX_VALUE} milliseconds, which no database can add to
+     * its time.
+     */
+    public void process_whenRetryDelaySaturates_shouldCapNextRetryAtMaxDelay() {
+        assertNextRetryIsCappedAtMaxDelay(39);
+    }
+
+    private void assertNextRetryIsCappedAtMaxDelay(int retryCount) {
+        OutboxEvent saved = saveOutboxEvent(EventStatus.PENDING, retryCount);
+        OutboxPropertiesHolder.EventPropertiesHolder properties = createProperties(10, 100, 3, 10_000L);
+        when(outboxSenderMock.sendEvents(eq(properties.getTopic()), anyBoolean(), any())).thenReturn(
+                new SenderResult(Collections.emptySet(), Set.of(saved.getId()))
+        );
+
+        processor.process(properties);
+
+        OutboxEvent event = getEvent(saved.getId());
+        assertThat(event.getStatus()).isEqualTo(EventStatus.PENDING);
+        assertThat(event.getRetryCount()).isEqualTo(retryCount + 1);
+        assertThat(event.getNextRetryAt()).isCloseTo(event.getUpdatedAt().plus(MAX_DELAY), within(1, ChronoUnit.SECONDS));
+    }
+
     private List<UUID> queryIdsByStatus(String status) {
         return jdbcTemplate.queryForList(
                 "SELECT id FROM outbox_events WHERE status = ?", status
@@ -203,6 +237,7 @@ public class DefaultOutboxProcessorVerifier {
         when(props.getMaxRetries()).thenReturn(maxRetries);
         when(props.backoffMultiplier()).thenReturn(backoffMultiplier);
         when(props.backoffDelay()).thenReturn(backoffDelay);
+        when(props.backoffMaxDelay()).thenReturn(MAX_DELAY.toMillis());
         return props;
     }
 }

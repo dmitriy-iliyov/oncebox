@@ -159,7 +159,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
     @DisplayName("UT backoffMultiplier() should return correct multiplier")
     public void backoffMultiplier_shouldReturnCorrectValue() {
         // given
-        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(5), 7.3);
+        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(5), 7.3, null);
         OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
         event.setEventType("event");
         event.setTopic("topic");
@@ -180,7 +180,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
     @DisplayName("UT backoffDelay() should return correct delay in milliseconds")
     public void backoffDelay_shouldReturnCorrectValue() {
         // given
-        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(15), 3.5);
+        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(15), 3.5, null);
         OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
         event.setEventType("event");
         event.setTopic("topic");
@@ -201,7 +201,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
     @DisplayName("UT backoffDelay() when delay is below a second should keep it instead of truncating to 0")
     public void backoffDelay_whenDelayIsBelowSecond_shouldKeepIt() {
         // given
-        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofMillis(500), 2.0);
+        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofMillis(500), 2.0, null);
         OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
         event.setEventType("event");
         event.setTopic("topic");
@@ -221,7 +221,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
     @DisplayName("UT applyDefaults() with valid parameters should merge correctly")
     public void applyDefaults_validParameters_shouldKeepValues() {
         // given
-        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(10), 5.3);
+        OutboxProperties.BackoffProperties backoff = new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(10), 5.3, null);
 
         OnceboxProperties.PollingProperties polling = new OnceboxProperties.PollingProperties();
         polling.setType(PollingType.FIXED);

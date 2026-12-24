@@ -68,7 +68,7 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
                     properties.getMaxRetries(),
                     retryCount -> {
                         long retryDelayMs = (long) (Math.pow(properties.backoffMultiplier(), retryCount) * properties.backoffDelay());
-                        return Duration.ofMillis(retryDelayMs);
+                        return Duration.ofMillis(Math.min(retryDelayMs, properties.backoffMaxDelay()));
                     },
                     lockToken
             );
