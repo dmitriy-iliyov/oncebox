@@ -27,6 +27,7 @@ public class DefaultOutboxPublishInterceptor implements OutboxPublishInterceptor
             publisher.publishOrdered(eventType, aggregateKey, payload);
         } else {
             if (payload instanceof List<?> events) {
+                if (events.isEmpty()) return;
                 if (orderChecker.consistsOfOrdered(events)) {
                     publisher.publishOrdered(eventType, (List<? extends OrderedEvent>) events);
                     return;

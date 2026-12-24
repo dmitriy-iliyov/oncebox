@@ -23,7 +23,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -175,6 +177,90 @@ class OutboxOrderedEventsIntegrationTests {
     }
 
     @Test
+    @DisplayName("IT @OutboxPublish when the method returns an empty list for an unordered type should save nothing")
+    void outboxPublish_whenMethodReturnsEmptyListForUnorderedType_shouldSaveNothing() {
+        runner.run(context -> {
+            // given
+            OrderService tested = context.getBean(OrderService.class);
+            OutboxManager manager = context.getBean(OutboxManager.class);
+
+            // when
+            tested.registerAll(List.of());
+
+            // then
+            verifyNothingSaved(manager);
+        });
+    }
+
+    @Test
+    @DisplayName("IT @OutboxPublish when the method returns an empty list for an ordered type should save nothing")
+    void outboxPublish_whenMethodReturnsEmptyListForOrderedType_shouldSaveNothing() {
+        runner.run(context -> {
+            // given
+            OrderService tested = context.getBean(OrderService.class);
+            OutboxManager manager = context.getBean(OutboxManager.class);
+
+            // when
+            tested.shipAll(List.of());
+
+            // then
+            verifyNothingSaved(manager);
+        });
+    }
+
+    @Test
+    @DisplayName("IT @OutboxPublish when only a part of the list for an ordered type are OrderedEvents should throw IAE and save nothing")
+    void outboxPublish_whenListForOrderedTypeIsMixed_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        runner.run(context -> {
+            // given
+            OrderService tested = context.getBean(OrderService.class);
+            OutboxManager manager = context.getBean(OutboxManager.class);
+            List<Object> events = List.of(new OrderShipped("order-1"), new OrderCreated("order-2"));
+
+            // when / then
+            assertThatThrownBy(() -> tested.shipAll(events))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Event type '%s' in 'outbox.events' is ordered, use publishOrdered() instead"
+                            .formatted(ORDERED_TYPE));
+            verifyNothingSaved(manager);
+        });
+    }
+
+    @Test
+    @DisplayName("IT @OutboxPublish when the first element for an ordered type is null should throw NullPointerException and save nothing")
+    void outboxPublish_whenFirstElementForOrderedTypeIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
+        runner.run(context -> {
+            // given
+            OrderService tested = context.getBean(OrderService.class);
+            OutboxManager manager = context.getBean(OutboxManager.class);
+            List<Object> events = Arrays.asList(null, new OrderShipped("order-1"));
+
+            // when / then
+            assertThatThrownBy(() -> tested.shipAll(events))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessage("event cannot be null");
+            verifyNothingSaved(manager);
+        });
+    }
+
+    @Test
+    @DisplayName("IT @OutboxPublish when an element after the first for an ordered type is null should throw NullPointerException and save nothing")
+    void outboxPublish_whenElementAfterFirstForOrderedTypeIsNull_shouldThrowNullPointerExceptionAndSaveNothing() {
+        runner.run(context -> {
+            // given
+            OrderService tested = context.getBean(OrderService.class);
+            OutboxManager manager = context.getBean(OutboxManager.class);
+            List<Object> events = Arrays.asList(new OrderShipped("order-1"), null);
+
+            // when / then
+            assertThatThrownBy(() -> tested.shipAll(events))
+                    .isInstanceOf(NullPointerException.class)
+                    .hasMessage("event cannot be null");
+            verifyNothingSaved(manager);
+        });
+    }
+
+    @Test
     @DisplayName("IT context() when the user defines an EventOrderChecker should have the interceptor consult it")
     void context_whenUserDefinesEventOrderChecker_shouldHaveInterceptorConsultIt() {
         runner.withBean("customEventOrderChecker", EventOrderChecker.class, () -> Mockito.mock(EventOrderChecker.class))
@@ -214,6 +300,11 @@ class OutboxOrderedEventsIntegrationTests {
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(manager).save(captor.capture());
         return captor.getValue();
+    }
+
+    private static void verifyNothingSaved(OutboxManager manager) {
+        verify(manager, never()).save(any());
+        verify(manager, never()).saveBatch(any());
     }
 
     private static DataSource postgreSqlDataSource() {
@@ -265,6 +356,16 @@ class OutboxOrderedEventsIntegrationTests {
         @OutboxPublish(eventType = ORDERED_TYPE)
         public OrderShipped ship(String orderId) {
             return new OrderShipped(orderId);
+        }
+
+        @OutboxPublish(eventType = ORDERED_TYPE)
+        public List<Object> shipAll(List<Object> events) {
+            return events;
+        }
+
+        @OutboxPublish(eventType = UNORDERED_TYPE)
+        public List<Object> registerAll(List<Object> events) {
+            return events;
         }
     }
 }

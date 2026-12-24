@@ -16,8 +16,11 @@ public interface EventOrderChecker {
     boolean isOrdered(Object event);
 
     /**
-     * @param events a non-empty list of event payloads.
-     * @return       {@code true} if the list is published as a list of {@link OrderedEvent}s.
+     * @param events a list of event payloads.
+     * @return       {@code true} if every element is an {@link OrderedEvent}; {@code false} if an element is not one,
+     *               and if the list is empty.
+     * @throws NullPointerException if the list is {@code null}, or if a {@code null} element is met before one that is
+     *                              not an {@link OrderedEvent}.
      */
     boolean consistsOfOrdered(List<?> events);
 }
