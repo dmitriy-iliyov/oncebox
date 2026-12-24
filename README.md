@@ -40,7 +40,7 @@ The full documentation lives **[here](https://dmitriy-iliyov.github.io/oncebox-d
 - **Atomic persistence** - stores events within the same business transaction, ensuring consistency.
 - **Adaptive polling** - dynamically adjusts the polling interval based on workload to optimize database usage.
 - **Flexible polling configuration** - allows customization of polling intervals, retry policies, and backoff strategies per event type.
-- **At-least-once** - guarantees outbox delivery with configurable retries and backoff policies.
+- **At-least-once** - guarantees outbox delivery with configurable retries and backoff policies; the delay between retries grows up to `backoff.max-delay` (`7d` by default, `365d` at most).
 - **Effectively-once** - optionally records an incoming event in the inbox within the same transaction as its handling, so a redelivered event never changes data twice.
 - **At-most-once** - optionally records an incoming event in the inbox before handling it, so a side effect such as sending an email is never repeated.
 - **Dead Letter Queue** - stores events that fail after all retry attempts, with REST API support for management.

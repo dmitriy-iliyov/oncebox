@@ -93,6 +93,11 @@ public interface OutboxPropertiesHolder {
         Long backoffDelay();
 
         /**
+         * The upper bound of the delay before a retry, in milliseconds. The exponential backoff stops growing here.
+         */
+        Long backoffMaxDelay();
+
+        /**
          * Whether events of this type are published under an aggregate key and sent with it; {@code false} unless
          * configured.
          */

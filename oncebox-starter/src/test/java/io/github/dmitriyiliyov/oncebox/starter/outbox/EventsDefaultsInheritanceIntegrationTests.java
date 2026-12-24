@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ApplicationContext;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -257,6 +258,71 @@ public class EventsDefaultsInheritanceIntegrationTests {
                     assertThat(customBackoff.getBackoff().getDelay()).isEqualTo(Duration.ofSeconds(15));
                     assertThat(customBackoff.getBackoff().getMultiplier()).isEqualTo(2.5);
                 });
+    }
+
+    @Test
+    @DisplayName("IT Backoff Max Delay should be 7 days when it is not set")
+    void backoffMaxDelay_whenNotSet_isSevenDays() {
+        getPropertiesRunner()
+                .withPropertyValues("oncebox.outbox.events.plain.topic=events")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(backoffMaxDelay(context, "plain")).isEqualTo(Duration.ofDays(7).toMillis());
+                });
+    }
+
+    @Test
+    @DisplayName("IT Backoff Max Delay should be inherited from defaults and overridden per event type")
+    void backoffMaxDelay_isInheritedAndOverridden() {
+        getPropertiesRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.defaults.backoff.max-delay=1d",
+                        "oncebox.outbox.events.inherited.topic=events",
+                        "oncebox.outbox.events.partial.topic=events",
+                        "oncebox.outbox.events.partial.backoff.delay=15s",
+                        "oncebox.outbox.events.overridden.topic=events",
+                        "oncebox.outbox.events.overridden.backoff.max-delay=2h"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(backoffMaxDelay(context, "inherited")).isEqualTo(Duration.ofDays(1).toMillis());
+                    assertThat(backoffMaxDelay(context, "partial")).isEqualTo(Duration.ofDays(1).toMillis());
+                    assertThat(backoffMaxDelay(context, "overridden")).isEqualTo(Duration.ofHours(2).toMillis());
+                });
+    }
+
+    @Test
+    @DisplayName("IT Backoff Max Delay should stay positive for an event type that enables the backoff disabled in defaults")
+    void backoffMaxDelay_whenBackoffIsDisabledInDefaults_staysPositive() {
+        getPropertiesRunner()
+                .withPropertyValues(
+                        "oncebox.outbox.defaults.backoff.enabled=false",
+                        "oncebox.outbox.events.enabled.topic=events",
+                        "oncebox.outbox.events.enabled.backoff.enabled=true",
+                        "oncebox.outbox.events.enabled.backoff.delay=15s"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(backoffMaxDelay(context, "enabled")).isEqualTo(Duration.ofDays(7).toMillis());
+                });
+    }
+
+    @Test
+    @DisplayName("IT Backoff Max Delay outside the bounds should fail the start naming the property")
+    void backoffMaxDelay_whenOutsideBounds_failsStart() {
+        for (String section : new String[]{"defaults", "events.my-event"}) {
+            for (String maxDelay : new String[]{"0s", "-1s", "366d"}) {
+                getBaseContextRunner()
+                        .withPropertyValues("oncebox.outbox.%s.backoff.max-delay=%s".formatted(section, maxDelay))
+                        .run(context -> assertThat(context).as("%s=%s", section, maxDelay)
+                                .getFailure()
+                                .hasMessageContaining("'%s.backoff.max-delay'".formatted(section)));
+            }
+        }
+    }
+
+    private static Long backoffMaxDelay(ApplicationContext context, String eventType) {
+        return context.getBean(OnceboxProperties.class).getOutbox().getEvents().get(eventType).backoffMaxDelay();
     }
 
     @Test

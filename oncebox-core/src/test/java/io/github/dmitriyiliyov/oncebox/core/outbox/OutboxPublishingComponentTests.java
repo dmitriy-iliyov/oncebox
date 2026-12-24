@@ -58,12 +58,14 @@ class OutboxPublishingComponentTests {
         when(orderedEventProperties.getMaxRetries()).thenReturn(3);
         when(orderedEventProperties.backoffMultiplier()).thenReturn(2.0);
         when(orderedEventProperties.backoffDelay()).thenReturn(10_000L);
+        when(orderedEventProperties.backoffMaxDelay()).thenReturn(604_800_000L);
         when(eventProperties.getEventType()).thenReturn(EVENT_TYPE);
         when(eventProperties.getTopic()).thenReturn(TOPIC);
         when(eventProperties.getBatchSize()).thenReturn(10);
         when(eventProperties.getMaxRetries()).thenReturn(3);
         when(eventProperties.backoffMultiplier()).thenReturn(2.0);
         when(eventProperties.backoffDelay()).thenReturn(10_000L);
+        when(eventProperties.backoffMaxDelay()).thenReturn(604_800_000L);
 
         manager = new DefaultOutboxManager(repository);
         publisher = new DefaultOutboxPublisher(
