@@ -51,17 +51,17 @@ jobs:
           name: workspace
           path: .
 
-      - name: Download local Maven repo
-        uses: actions/download-artifact@v4
-        with:
-          name: maven-repo
-          path: ~/.m2/repository/io/github/dmitriy-iliyov
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: maven
+
+      - name: Download local Maven repo
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: ~/.m2/repository/io/github/dmitriy-iliyov
 
       - name: Run OUTBOX integration tests
         working-directory: ./oncebox-tests/oncebox-integration-tests
@@ -82,17 +82,17 @@ jobs:
           name: workspace
           path: .
 
-      - name: Download local Maven repo
-        uses: actions/download-artifact@v4
-        with:
-          name: maven-repo
-          path: ~/.m2/repository/io/github/dmitriy-iliyov
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: maven
+
+      - name: Download local Maven repo
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: ~/.m2/repository/io/github/dmitriy-iliyov
 
       - name: Run INBOX integration tests
         working-directory: ./oncebox-tests/oncebox-integration-tests
@@ -113,17 +113,17 @@ jobs:
           name: workspace
           path: .
 
-      - name: Download local Maven repo
-        uses: actions/download-artifact@v4
-        with:
-          name: maven-repo
-          path: ~/.m2/repository/io/github/dmitriy-iliyov
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: maven
+
+      - name: Download local Maven repo
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: ~/.m2/repository/io/github/dmitriy-iliyov
 
       - name: Run INBOX integration tests
         working-directory: ./oncebox-tests/oncebox-integration-tests
@@ -143,17 +143,17 @@ jobs:
           name: workspace
           path: .
 
-      - name: Download local Maven repo
-        uses: actions/download-artifact@v4
-        with:
-          name: maven-repo
-          path: ~/.m2/repository/io/github/dmitriy-iliyov
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: maven
+
+      - name: Download local Maven repo
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: ~/.m2/repository/io/github/dmitriy-iliyov
 
       - name: Run SCHEMA integration tests
         working-directory: ./oncebox-tests/oncebox-integration-tests

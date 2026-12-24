@@ -36,17 +36,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download local Maven repo
-        uses: actions/download-artifact@v4
-        with:
-          name: maven-repo
-          path: ~/.m2/repository/io/github/dmitriy-iliyov
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: maven
+
+      - name: Download local Maven repo
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: ~/.m2/repository/io/github/dmitriy-iliyov
 
       - name: Start infrastructure
         working-directory: ./oncebox-tests/oncebox-load-tests
