@@ -165,6 +165,52 @@ class OnceboxHeadersUtilsUnitTests {
     }
 
     @Test
+    @DisplayName("UT extractEventType() should decode UTF-8 bytes")
+    void extractEventType_shouldDecodeUtf8Bytes() {
+        // given
+        String expected = "CréationCommande";
+        Message<String> message = MessageBuilder.withPayload("test")
+                .setHeader(OnceboxHeaders.EVENT_TYPE.getValue(), expected.getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        // when
+        String result = OnceboxHeadersUtils.extractEventType(message);
+
+        // then
+        assertThat(result).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("UT extractEventType() should reject blank bytes")
+    void extractEventType_shouldRejectBlankBytes() {
+        // given
+        String headerName = OnceboxHeaders.EVENT_TYPE.getValue();
+        Message<String> message = MessageBuilder.withPayload("test")
+                .setHeader(headerName, " \t".getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        // when + then
+        assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventType(message))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Header '%s' is blank".formatted(headerName));
+    }
+
+    @Test
+    @DisplayName("UT extractEventType() should reject an unsupported type")
+    void extractEventType_shouldRejectUnsupportedType() {
+        // given
+        String headerName = OnceboxHeaders.EVENT_TYPE.getValue();
+        Message<String> message = MessageBuilder.withPayload("test")
+                .setHeader(headerName, 12345)
+                .build();
+
+        // when + then
+        assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventType(message))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Header '%s' not found or has unsupported type".formatted(headerName));
+    }
+
+    @Test
     @DisplayName("UT extractEventType() should throw IllegalArgumentException if header missing")
     void extractEventType_shouldThrowExceptionIfHeaderMissing() {
         // given
@@ -173,7 +219,8 @@ class OnceboxHeadersUtilsUnitTests {
         // when + then
         assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventType(message))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Header '%s' not found".formatted(OnceboxHeaders.EVENT_TYPE.getValue()));
+                .hasMessage("Header '%s' not found or has unsupported type".formatted(
+                        OnceboxHeaders.EVENT_TYPE.getValue()));
     }
 
     @Test
@@ -187,7 +234,7 @@ class OnceboxHeadersUtilsUnitTests {
         // when + then
         assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventType(message))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Header '%s' is blank".formatted(OnceboxHeaders.EVENT_TYPE.getValue()));
+                .hasMessage("Header '%s' is blank".formatted(OnceboxHeaders.EVENT_TYPE.getValue()));
     }
 
     @Test
@@ -207,6 +254,52 @@ class OnceboxHeadersUtilsUnitTests {
     }
 
     @Test
+    @DisplayName("UT extractEventPayloadType() should decode UTF-8 bytes")
+    void extractEventPayloadType_shouldDecodeUtf8Bytes() {
+        // given
+        String expected = "com.example.Überweisung";
+        Message<String> message = MessageBuilder.withPayload("test")
+                .setHeader(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue(), expected.getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        // when
+        String result = OnceboxHeadersUtils.extractEventPayloadType(message);
+
+        // then
+        assertThat(result).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("UT extractEventPayloadType() should reject blank bytes")
+    void extractEventPayloadType_shouldRejectBlankBytes() {
+        // given
+        String headerName = OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue();
+        Message<String> message = MessageBuilder.withPayload("test")
+                .setHeader(headerName, new byte[0])
+                .build();
+
+        // when + then
+        assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventPayloadType(message))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Header '%s' is blank".formatted(headerName));
+    }
+
+    @Test
+    @DisplayName("UT extractEventPayloadType() should reject an unsupported type")
+    void extractEventPayloadType_shouldRejectUnsupportedType() {
+        // given
+        String headerName = OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue();
+        Message<String> message = MessageBuilder.withPayload("test")
+                .setHeader(headerName, 12345)
+                .build();
+
+        // when + then
+        assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventPayloadType(message))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Header '%s' not found or has unsupported type".formatted(headerName));
+    }
+
+    @Test
     @DisplayName("UT extractEventPayloadType() should throw IllegalArgumentException if header missing")
     void extractEventPayloadType_shouldThrowExceptionIfHeaderMissing() {
         // given
@@ -215,7 +308,8 @@ class OnceboxHeadersUtilsUnitTests {
         // when + then
         assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventPayloadType(message))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Header '%s' not found".formatted(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue()));
+                .hasMessage("Header '%s' not found or has unsupported type".formatted(
+                        OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue()));
     }
 
     @Test
@@ -229,6 +323,6 @@ class OnceboxHeadersUtilsUnitTests {
         // when + then
         assertThatThrownBy(() -> OnceboxHeadersUtils.extractEventPayloadType(message))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Header '%s' is blank".formatted(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue()));
+                .hasMessage("Header '%s' is blank".formatted(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue()));
     }
 }
