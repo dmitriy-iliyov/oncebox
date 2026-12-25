@@ -54,33 +54,35 @@ public final class OnceboxHeadersUtils {
     }
 
     /**
-     * Extract event type from message headers.
+     * Extract the event type from a string or UTF-8 byte array header.
      *
      * @param message Spring message
      * @return event type string
-     * @throws IllegalArgumentException if header is missing
+     * @throws IllegalArgumentException if the header is missing, blank or has an unsupported type
      */
     public static String extractEventType(Message<?> message) {
         return extractStringHeader(message, OnceboxHeaders.EVENT_TYPE.getValue());
     }
 
     /**
-     * Extract payload type from message headers.
+     * Extract the payload type from a string or UTF-8 byte array header.
      *
      * @param message Spring message
      * @return event payload type (fully qualified class name)
-     * @throws IllegalArgumentException if header is missing
+     * @throws IllegalArgumentException if the header is missing, blank or has an unsupported type
      */
     public static String extractEventPayloadType(Message<?> message) {
         return extractStringHeader(message, OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue());
     }
 
     private static String extractStringHeader(Message<?> message, String headerName) {
-        MessageHeaders headers = message.getHeaders();
-        String value = headers.get(headerName, String.class);
+        Object header = message.getHeaders().get(headerName);
+        if (header instanceof byte[] bytes) {
+            header = new String(bytes, StandardCharsets.UTF_8);
+        }
 
-        if (value == null) {
-            throw new IllegalArgumentException("Header '%s' not found".formatted(headerName));
+        if (!(header instanceof String value)) {
+            throw new IllegalArgumentException("Header '%s' not found or has unsupported type".formatted(headerName));
         }
 
         if (value.isBlank()) {
