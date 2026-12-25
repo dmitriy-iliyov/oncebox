@@ -28,6 +28,16 @@ enum GapDialect {
                     "psql/psql_oncebox_jobs_table.sql"
             );
         }
+
+        @Override
+        List<String> previousReleaseScripts() {
+            return List.of(
+                    RELEASE_2_0_0 + "psql/psql_outbox_table.sql",
+                    RELEASE_2_0_0 + "psql/psql_outbox_dlq_table.sql",
+                    RELEASE_2_0_0 + "psql/psql_inbox_table.sql",
+                    RELEASE_2_0_0 + "psql/psql_oncebox_jobs_table.sql"
+            );
+        }
     },
     MYSQL("mysql", "com.mysql.cj.jdbc.Driver", ";") {
         @Override
@@ -42,6 +52,16 @@ enum GapDialect {
                     "mysql/mysql_outbox_dlq_table.sql",
                     "mysql/mysql_inbox_table.sql",
                     "mysql/mysql_oncebox_jobs_table.sql"
+            );
+        }
+
+        @Override
+        List<String> previousReleaseScripts() {
+            return List.of(
+                    RELEASE_2_0_0 + "mysql/mysql_outbox_table.sql",
+                    RELEASE_2_0_0 + "mysql/mysql_outbox_dlq_table.sql",
+                    RELEASE_2_0_0 + "mysql/mysql_inbox_table.sql",
+                    RELEASE_2_0_0 + "mysql/mysql_oncebox_jobs_table.sql"
             );
         }
     },
@@ -60,7 +80,20 @@ enum GapDialect {
                     "oracle/oracle_oncebox_jobs_table.sql"
             );
         }
+
+        @Override
+        List<String> previousReleaseScripts() {
+            return List.of(
+                    RELEASE_2_0_0 + "oracle/oracle_outbox_table.sql",
+                    RELEASE_2_0_0 + "oracle/oracle_outbox_dlq_table.sql",
+                    RELEASE_2_0_0 + "oracle/oracle_inbox_table.sql",
+                    RELEASE_2_0_0 + "oracle/oracle_oncebox_jobs_table.sql"
+            );
+        }
     };
+
+    // the table scripts as released in v2.0.0, copied so that a change to the shared fixtures does not move them
+    static final String RELEASE_2_0_0 = "schema/release-2.0.0/";
 
     private final String vendor;
     private final String driver;
@@ -77,6 +110,8 @@ enum GapDialect {
 
     // the scripts of oncebox-test-fixtures the testkit repository verifiers run on in the dialect modules
     abstract List<String> repositoryTestScripts();
+
+    abstract List<String> previousReleaseScripts();
 
     String vendor() {
         return vendor;

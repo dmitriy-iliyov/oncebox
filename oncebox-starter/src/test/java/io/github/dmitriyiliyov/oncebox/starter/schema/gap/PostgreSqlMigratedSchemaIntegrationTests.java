@@ -36,4 +36,22 @@ class PostgreSqlMigratedSchemaIntegrationTests {
     void migrate_whenDevMigratesEmptySchema_shouldShapeTablesAsRepositoryTestSchema() {
         verifier.migrate_whenSchemaIsEmpty_shouldCreateTablesShapedAsRepositoryTestSchema(GapMigrator.DEV);
     }
+
+    @Test
+    @DisplayName("IT migrate() when Flyway migrates the 2.0.0 tables should match a migrated empty schema")
+    void migrate_whenFlywayMigratesPreviousReleaseTables_shouldShapeTablesAsMigratedEmptySchema() {
+        verifier.migrate_whenTablesOfPreviousReleaseExist_shouldShapeThemAsMigratedEmptySchema(GapMigrator.FLYWAY);
+    }
+
+    @Test
+    @DisplayName("IT migrate() when Liquibase migrates the 2.0.0 tables should match a migrated empty schema")
+    void migrate_whenLiquibaseMigratesPreviousReleaseTables_shouldShapeTablesAsMigratedEmptySchema() {
+        verifier.migrate_whenTablesOfPreviousReleaseExist_shouldShapeThemAsMigratedEmptySchema(GapMigrator.LIQUIBASE);
+    }
+
+    @Test
+    @DisplayName("IT migrate() when DEV migrates the 2.0.0 tables should match a migrated empty schema")
+    void migrate_whenDevMigratesPreviousReleaseTables_shouldShapeTablesAsMigratedEmptySchema() {
+        verifier.migrate_whenTablesOfPreviousReleaseExist_shouldShapeThemAsMigratedEmptySchema(GapMigrator.DEV);
+    }
 }

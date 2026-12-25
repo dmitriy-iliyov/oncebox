@@ -13,6 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 // The tables a migrator creates from db/oncebox/<vendor>/<feature> compared with the tables the testkit repository
 // verifiers run on in the dialect modules (oncebox-test-fixtures scripts): the same shape means those verifiers hold
 // on a migrated schema too. The verifiers themselves run on a migrated schema in starter.schema.testkit.
+// The tables of the previous release have to be migrated to that shape as well: a script skips an index whose name is
+// taken, so a definition changed in V1 reaches new installations only.
 public class MigratedSchemaVerifier {
 
     private final GapDialect dialect;
@@ -30,17 +32,41 @@ public class MigratedSchemaVerifier {
     public void migrate_whenSchemaIsEmpty_shouldCreateTablesShapedAsRepositoryTestSchema(GapMigrator migrator) {
         // given
         Map<String, List<String>> expected = repositoryTestSchema();
-        OnceboxSchemaMigrator tested = migrator.create(database.dataSource(), dialect.vendor());
 
         // when
+        migrateAll(migrator);
+
+        // then
+        assertEveryTableWasRead(expected);
+        assertThat(shapes()).isEqualTo(expected);
+    }
+
+    public void migrate_whenTablesOfPreviousReleaseExist_shouldShapeThemAsMigratedEmptySchema(GapMigrator migrator) {
+        // given
+        Map<String, List<String>> expected = migratedEmptySchema(migrator);
+        dialect.previousReleaseScripts().forEach(database::runScript);
+
+        // when
+        migrateAll(migrator);
+
+        // then
+        assertEveryTableWasRead(expected);
+        assertThat(shapes()).isEqualTo(expected);
+    }
+
+    private void migrateAll(GapMigrator migrator) {
+        OnceboxSchemaMigrator tested = migrator.create(database.dataSource(), dialect.vendor());
         for (OnceboxFeature feature : OnceboxFeature.values()) {
             tested.migrate(feature.getValue());
         }
+    }
 
-        // then
-        assertThat(expected).as("the repository test schema was read").allSatisfy((table, shape) ->
-                assertThat(shape).as(table).isNotEmpty());
-        assertThat(shapes()).isEqualTo(expected);
+    // the history tables of the migrator are dropped too, so the next migration starts from nothing
+    private Map<String, List<String>> migratedEmptySchema(GapMigrator migrator) {
+        migrateAll(migrator);
+        Map<String, List<String>> shapes = shapes();
+        database.dropTestTables();
+        return shapes;
     }
 
     private Map<String, List<String>> repositoryTestSchema() {
@@ -48,6 +74,12 @@ public class MigratedSchemaVerifier {
         Map<String, List<String>> shapes = shapes();
         database.dropTestTables();
         return shapes;
+    }
+
+    // two unread schemas would compare equal
+    private static void assertEveryTableWasRead(Map<String, List<String>> shapes) {
+        assertThat(shapes).allSatisfy((table, shape) ->
+                assertThat(shape).as(table).anyMatch(line -> line.startsWith("column ")));
     }
 
     private Map<String, List<String>> shapes() {
