@@ -71,7 +71,7 @@ final class GapDatabase {
 
     // columns, primary key and indexes of a table as the JDBC driver reports them, with the names the database
     // generates itself (Oracle SYS_C...) masked, so two tables created by the same DDL compare equal.
-    // The indexes of PostgreSQL are read from the database instead, see postgreSqlIndexes.
+    // The indexes of PostgreSQL and Oracle are read from the database instead, see postgreSqlIndexes and oracleIndexes.
     List<String> shape(String table) {
         String actual = actualName(table);
         return jdbcTemplate.execute((ConnectionCallback<List<String>>) connection -> {
@@ -81,9 +81,11 @@ final class GapDatabase {
             List<String> shape = new ArrayList<>();
             shape.addAll(columns(metaData, catalog, schema, actual));
             shape.add(primaryKey(metaData, catalog, schema, actual));
-            shape.addAll(GapDialect.POSTGRESQL == dialect
-                    ? postgreSqlIndexes(connection, schema, actual)
-                    : indexes(connection, metaData, catalog, schema, actual));
+            shape.addAll(switch (dialect) {
+                case POSTGRESQL -> postgreSqlIndexes(connection, schema, actual);
+                case ORACLE -> oracleIndexes(connection, actual);
+                case MYSQL -> indexes(metaData, catalog, schema, actual);
+            });
             return shape;
         });
     }
@@ -141,11 +143,8 @@ final class GapDatabase {
         return "primary key " + columns.values();
     }
 
-    private Set<String> indexes(Connection connection,
-                                DatabaseMetaData metaData,
-                                String catalog,
-                                String schema,
-                                String table) throws SQLException {
+    private static Set<String> indexes(DatabaseMetaData metaData, String catalog, String schema, String table)
+            throws SQLException {
         Map<String, Map<Integer, String>> columnsByIndex = new TreeMap<>();
         Map<String, String> headerByIndex = new TreeMap<>();
         try (ResultSet rs = metaData.getIndexInfo(catalog, schema, table, false, true)) {
@@ -154,54 +153,61 @@ final class GapDatabase {
                 if (name == null) {
                     continue;
                 }
-                String masked = name.toLowerCase(Locale.ROOT).replaceAll("^sys_c\\d+$", "sys_c#");
-                headerByIndex.put(masked, "index %s unique=%s filter=%s".formatted(
-                        masked,
+                String lower = name.toLowerCase(Locale.ROOT);
+                headerByIndex.put(lower, "index %s unique=%s filter=%s".formatted(
+                        lower,
                         !rs.getBoolean("NON_UNIQUE"),
                         rs.getString("FILTER_CONDITION")
                 ));
-                columnsByIndex.computeIfAbsent(masked, ignored -> new TreeMap<>())
+                columnsByIndex.computeIfAbsent(lower, ignored -> new TreeMap<>())
                         .put(rs.getInt("ORDINAL_POSITION"),
                                 "%s %s".formatted(rs.getString("COLUMN_NAME"), rs.getString("ASC_OR_DESC")));
             }
-        }
-        if (GapDialect.ORACLE == dialect) {
-            replaceOracleHiddenColumns(connection, table, columnsByIndex);
         }
         Set<String> indexes = new TreeSet<>();
         headerByIndex.forEach((name, header) -> indexes.add(header + " " + columnsByIndex.get(name).values()));
         return indexes;
     }
 
-    // Oracle indexes a TIMESTAMP WITH TIME ZONE column through a hidden column SYS_NC<n>$ numbered by the table's
-    // column count when the index is created: a column added before or after the index moves n. The expression the
-    // hidden column stands for is what the index is on.
-    private static void replaceOracleHiddenColumns(Connection connection,
-                                                   String table,
-                                                   Map<String, Map<Integer, String>> columnsByIndex)
-            throws SQLException {
+    // The driver does not report the sort order. A descending or a TIMESTAMP WITH TIME ZONE column is indexed through
+    // a hidden column SYS_NC<n>$ numbered by the table's column count when the index is created: a column added before
+    // or after the index moves n. The expression the hidden column stands for is what the index is on.
+    private static List<String> oracleIndexes(Connection connection, String table) throws SQLException {
+        // column_expression is a LONG stream: it is selected and read last, reading past it would close it
         String sql = """
-                SELECT column_expression FROM user_ind_expressions
-                WHERE table_name = ? AND LOWER(index_name) = ? AND column_position = ?
+                SELECT i.index_name, i.index_type, i.uniqueness, c.column_name, c.descend, e.column_expression
+                FROM user_indexes i
+                JOIN user_ind_columns c ON c.index_name = i.index_name
+                LEFT JOIN user_ind_expressions e
+                    ON e.index_name = c.index_name AND e.column_position = c.column_position
+                WHERE i.table_name = ?
+                ORDER BY i.index_name, c.column_position
                 """;
-        for (Map.Entry<String, Map<Integer, String>> index : columnsByIndex.entrySet()) {
-            for (Map.Entry<Integer, String> column : index.getValue().entrySet()) {
-                if (!column.getValue().matches("^SYS_NC\\d+\\$ .*")) {
-                    continue;
-                }
-                try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                    ps.setString(1, table);
-                    ps.setString(2, index.getKey());
-                    ps.setInt(3, column.getKey());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        if (rs.next()) {
-                            String order = column.getValue().substring(column.getValue().indexOf(' '));
-                            column.setValue(rs.getString(1) + order);
-                        }
-                    }
+        Map<String, String> headerByIndex = new TreeMap<>();
+        Map<String, List<String>> columnsByIndex = new TreeMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String name = rs.getString("INDEX_NAME");
+                    headerByIndex.put(name, "index %s type=%s uniqueness=%s".formatted(
+                            name.toLowerCase(Locale.ROOT).replaceAll("^sys_c\\d+$", "sys_c#"),
+                            rs.getString("INDEX_TYPE"),
+                            rs.getString("UNIQUENESS")
+                    ));
+                    String column = rs.getString("COLUMN_NAME");
+                    String order = rs.getString("DESCEND");
+                    String expression = rs.getString("COLUMN_EXPRESSION");
+                    columnsByIndex.computeIfAbsent(name, ignored -> new ArrayList<>())
+                            .add("%s %s".formatted(expression == null ? column : expression, order));
                 }
             }
         }
+        // several indexes may share a masked name, and their generated numbers follow the order of creation
+        return headerByIndex.entrySet().stream()
+                .map(index -> index.getValue() + " " + columnsByIndex.get(index.getKey()))
+                .sorted()
+                .toList();
     }
 
     // the driver reports neither the place of nulls nor the access method, and an included column looks like a key one;
