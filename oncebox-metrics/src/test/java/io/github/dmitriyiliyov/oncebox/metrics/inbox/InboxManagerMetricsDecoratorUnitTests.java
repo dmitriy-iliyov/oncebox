@@ -4,6 +4,7 @@ import io.github.dmitriyiliyov.oncebox.core.inbox.InboxManager;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,8 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.util.Set;
@@ -49,6 +52,13 @@ class InboxManagerMetricsDecoratorUnitTests {
                 .thenReturn(cleanedCounter);
 
         decorator = new InboxManagerMetricsDecorator(registry, delegate);
+    }
+
+    @AfterEach
+    void clearSynchronization() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
@@ -89,6 +99,63 @@ class InboxManagerMetricsDecoratorUnitTests {
         Mockito.verify(delegate).tryConsume(id);
         Mockito.verify(consumedCounter, Mockito.never()).increment();
         Mockito.verify(duplicatedCounter, Mockito.times(1)).increment();
+    }
+
+    @Test
+    @DisplayName("UT tryConsume() when a transaction is active should increment consumed counter only after commit")
+    void tryConsume_whenTransactionIsActive_shouldIncrementConsumedCounterOnlyAfterCommit() {
+        UUID id = UUID.randomUUID();
+        Mockito.when(delegate.tryConsume(id)).thenReturn(true);
+        TransactionSynchronizationManager.initSynchronization();
+
+        decorator.tryConsume(id);
+
+        Mockito.verifyNoInteractions(consumedCounter);
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        Mockito.verify(consumedCounter, Mockito.times(1)).increment();
+    }
+
+    @Test
+    @DisplayName("UT tryConsume() when the transaction rolls back should not increment consumed counter")
+    void tryConsume_whenTransactionRollsBack_shouldNotIncrementConsumedCounter() {
+        UUID id = UUID.randomUUID();
+        Mockito.when(delegate.tryConsume(id)).thenReturn(true);
+        TransactionSynchronizationManager.initSynchronization();
+
+        decorator.tryConsume(id);
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+        Mockito.verifyNoInteractions(consumedCounter);
+    }
+
+    @Test
+    @DisplayName("UT tryConsumeAndGetDuplicates() when a transaction is active should increment consumed counter only after commit")
+    void tryConsumeAndGetDuplicates_whenTransactionIsActive_shouldIncrementConsumedCounterOnlyAfterCommit() {
+        UUID duplicate = UUID.randomUUID();
+        Set<UUID> ids = Set.of(duplicate, UUID.randomUUID(), UUID.randomUUID());
+        Mockito.when(delegate.tryConsumeAndGetDuplicates(ids)).thenReturn(Set.of(duplicate));
+        TransactionSynchronizationManager.initSynchronization();
+
+        decorator.tryConsumeAndGetDuplicates(ids);
+
+        Mockito.verifyNoInteractions(consumedCounter);
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        Mockito.verify(consumedCounter).increment(2.0);
+    }
+
+    @Test
+    @DisplayName("UT tryConsumeAndGetDuplicates() when the transaction rolls back should not increment consumed counter")
+    void tryConsumeAndGetDuplicates_whenTransactionRollsBack_shouldNotIncrementConsumedCounter() {
+        Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
+        Mockito.when(delegate.tryConsumeAndGetDuplicates(ids)).thenReturn(Set.of());
+        TransactionSynchronizationManager.initSynchronization();
+
+        decorator.tryConsumeAndGetDuplicates(ids);
+        TransactionSynchronizationManager.getSynchronizations()
+                .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+        Mockito.verifyNoInteractions(consumedCounter);
     }
 
     @Test
