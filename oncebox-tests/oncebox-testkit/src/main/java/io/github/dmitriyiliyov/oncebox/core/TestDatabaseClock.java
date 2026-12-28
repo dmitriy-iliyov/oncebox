@@ -13,12 +13,13 @@ import java.util.UUID;
 public interface TestDatabaseClock {
 
     /**
-     * Moves a time column of one row by {@code delta}: a negative one into the past, a positive one into the future.
+     * Moves a time column of every row with the id by {@code delta}: a negative one into the past, a positive one into
+     * the future. The inbox keeps a row per scope for one id, and all of them are moved.
      */
     void shift(String table, String column, UUID id, Duration delta);
 
     /**
-     * How far the time column of one row is from the database time, negative when it lies in the past.
+     * How far the time column of the only row with the id is from the database time, negative when it lies in the past.
      */
     Duration distanceFromNow(String table, String column, UUID id);
 

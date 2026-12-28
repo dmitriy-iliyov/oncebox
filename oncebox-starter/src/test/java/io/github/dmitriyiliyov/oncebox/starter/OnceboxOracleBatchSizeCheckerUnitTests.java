@@ -43,8 +43,7 @@ class OnceboxOracleBatchSizeCheckerUnitTests {
             OUTBOX + "clean-up.batch-size",
             DLQ + "transfer-to.batch-size",
             DLQ + "transfer-from.batch-size",
-            DLQ + "clean-up.batch-size",
-            INBOX + "clean-up.batch-size"
+            DLQ + "clean-up.batch-size"
     })
     @DisplayName("UT check() when Oracle limits IN lists to 1000 and a batch size is above it should throw naming that property")
     void check_whenInListLimitedAndBatchSizeIsAboveLimit_shouldThrowNamingProperty(String key) {
@@ -67,8 +66,7 @@ class OnceboxOracleBatchSizeCheckerUnitTests {
             OUTBOX + "clean-up.batch-size",
             DLQ + "transfer-to.batch-size",
             DLQ + "transfer-from.batch-size",
-            DLQ + "clean-up.batch-size",
-            INBOX + "clean-up.batch-size"
+            DLQ + "clean-up.batch-size"
     })
     @DisplayName("UT check() when Oracle limits IN lists to 1000 and a batch size is exactly 1000 should accept it")
     void check_whenInListLimitedAndBatchSizeIsAtLimit_shouldAccept(String key) {
@@ -149,6 +147,20 @@ class OnceboxOracleBatchSizeCheckerUnitTests {
         config.put(DLQ + "batch-size", "2000");
         config.put(DLQ + "transfer-to.batch-size", "1000");
         config.put(DLQ + "transfer-from.batch-size", "1000");
+        OnceboxProperties properties = properties(config);
+
+        // when / then
+        assertThatCode(() -> OnceboxOracleBatchSizeChecker.check(jdbcTemplate, properties)).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("UT check() when the inbox clean-up batch size is above 1000 should accept it")
+    void check_whenInboxCleanUpBatchSizeIsAboveLimit_shouldAccept() {
+        // given
+        givenInListLimitedTo1000();
+        Map<String, String> config = outboxWithDlqAndInbox();
+        // the inbox clean-up deletes by a subquery, not by an IN list of ids
+        config.put(INBOX + "clean-up.batch-size", "5000");
         OnceboxProperties properties = properties(config);
 
         // when / then

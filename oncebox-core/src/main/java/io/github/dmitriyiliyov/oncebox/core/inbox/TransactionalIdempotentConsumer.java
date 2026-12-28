@@ -24,30 +24,33 @@ public class TransactionalIdempotentConsumer extends AbstractIdempotentConsumer 
     }
 
     @Override
-    protected void consumeAndRunOperation(UUID eventId, Runnable operation) {
+    protected void consumeAndRunOperation(String scope, UUID eventId, Runnable operation) {
         transactionTemplate.executeWithoutResult(status -> {
-            super.consumeAndRunOperation(eventId, operation);
+            super.consumeAndRunOperation(scope, eventId, operation);
         });
     }
 
     @Override
-    protected <T> void consumeAndRunOperation(T message, UUID eventId, Consumer<T> operation) {
+    protected <T> void consumeAndRunOperation(String scope, T message, UUID eventId, Consumer<T> operation) {
         transactionTemplate.executeWithoutResult(status -> {
-            super.consumeAndRunOperation(message, eventId, operation);
+            super.consumeAndRunOperation(scope, message, eventId, operation);
         });
     }
 
     @Override
-    protected void consumeAndRunOperation(Set<UUID> ids, Consumer<Set<UUID>> operation) {
+    protected void consumeAndRunOperation(String scope, Set<UUID> ids, Consumer<Set<UUID>> operation) {
         transactionTemplate.executeWithoutResult(status -> {
-            super.consumeAndRunOperation(ids, operation);
+            super.consumeAndRunOperation(scope, ids, operation);
         });
     }
 
     @Override
-    protected <T> void consumeAndRunOperation(List<T> messages, Map<UUID, T> messageMap, Consumer<List<T>> operation) {
+    protected <T> void consumeAndRunOperation(String scope,
+                                              List<T> messages,
+                                              Map<UUID, T> messageMap,
+                                              Consumer<List<T>> operation) {
         transactionTemplate.executeWithoutResult(status -> {
-            super.consumeAndRunOperation(messages, messageMap, operation);
+            super.consumeAndRunOperation(scope, messages, messageMap, operation);
         });
     }
 }

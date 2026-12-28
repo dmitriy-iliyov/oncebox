@@ -52,6 +52,8 @@ oncebox:
       e2e-ordered-event:
         topic: e2e.events
         ordered: true
+      e2e-fan-out-event:
+        topic: e2e.fan-out.events
 
     # Must stay above sender.emergency-timeout, or a batch still being sent is recovered as stuck and published
     # twice - the starter refuses to start otherwise. The stuck-event scenario inserts its row an hour in the past.
@@ -97,6 +99,7 @@ oncebox:
       e2e-dlq-event: io.github.dmitriyiliyov.oncebox.tests.e2e.domain.BusinessEvent
       e2e-at-most-once-event: io.github.dmitriyiliyov.oncebox.tests.e2e.domain.BusinessEvent
       e2e-ordered-event: io.github.dmitriyiliyov.oncebox.tests.e2e.domain.BusinessEvent
+      e2e-fan-out-event: io.github.dmitriyiliyov.oncebox.tests.e2e.domain.BusinessEvent
     cache:
       enabled: false
     clean-up:

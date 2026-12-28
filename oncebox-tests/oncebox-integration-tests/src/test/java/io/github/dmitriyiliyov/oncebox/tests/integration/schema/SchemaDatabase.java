@@ -79,7 +79,8 @@ public final class SchemaDatabase {
         populator.execute(jdbcTemplate.getDataSource());
     }
 
-    public void insertInboxRecord(UUID id) {
+    // the inbox of 2.0.0 had no scope
+    public void insertRelease200InboxRecord(UUID id) {
         Object value = DatabaseType.POSTGRES_SQL == type ? id : bytes(id);
         jdbcTemplate.update("INSERT INTO inbox_events (id) VALUES (?)", value);
     }

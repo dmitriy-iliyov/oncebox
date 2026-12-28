@@ -80,7 +80,7 @@ public class CallerTransactionIntegrationVerifier {
             assertThat(service.runsOf(eventId)).as("operation runs of the first delivery").isEqualTo(1);
             assertThat(service.hasFailedAfterConsume(eventId)).as("first delivery failed after consume").isTrue();
             assertThat(selectBusinessVerifyIds()).as("business rows after rollback").doesNotContain(verifyId);
-            assertThat(selectConsumedEventIds()).as("inbox rows after rollback").doesNotContain(eventId);
+            assertThat(selectInboxRows()).as("inbox rows after rollback").isEmpty();
             assertThat(isCached(eventId)).as("event id is cached after rollback").isFalse();
         } finally {
             redeliveryGate.release(eventId);
@@ -90,7 +90,9 @@ public class CallerTransactionIntegrationVerifier {
         awaitCached(eventId);
         assertThat(service.runsOf(eventId)).as("operation runs after redelivery").isEqualTo(2);
         assertThat(selectBusinessVerifyIds()).as("business rows").containsOnlyOnce(verifyId);
-        assertThat(selectConsumedEventIds()).as("inbox rows").containsOnlyOnce(eventId);
+        assertThat(selectInboxRows())
+                .as("inbox rows")
+                .containsExactly(new InboxRow(CallerTransactionBusinessService.SCOPE, eventId));
     }
 
     private void awaitRedelivery(UUID eventId) {
@@ -108,7 +110,7 @@ public class CallerTransactionIntegrationVerifier {
     }
 
     private boolean isCached(UUID eventId) {
-        return cache.get(eventId.toString()) != null;
+        return cache.get(CallerTransactionBusinessService.SCOPE + ":" + eventId) != null;
     }
 
     private List<UUID> selectBusinessVerifyIds() {
@@ -118,10 +120,7 @@ public class CallerTransactionIntegrationVerifier {
         );
     }
 
-    private List<UUID> selectConsumedEventIds() {
-        return jdbcTemplate.query(
-                "SELECT id FROM inbox_events",
-                (rs, n) -> idExtractor.extract("id", rs)
-        );
+    private List<InboxRow> selectInboxRows() {
+        return InboxRow.selectAll(jdbcTemplate, idExtractor);
     }
 }

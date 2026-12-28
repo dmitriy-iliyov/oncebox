@@ -15,22 +15,25 @@ public abstract class AbstractIdempotentConsumerDecorator implements IdempotentC
     }
 
     @Override
-    public void consume(UUID eventId, Runnable operation) {
-        delegate.consume(eventId, operation);
+    public void consume(String scope, UUID eventId, Runnable operation) {
+        delegate.consume(scope, eventId, operation);
     }
 
     @Override
-    public <T> void consume(T message, EventIdExtractor<T> idExtractor, Consumer<T> operation) {
-        delegate.consume(message, idExtractor, operation);
+    public <T> void consume(String scope, T message, EventIdExtractor<T> idExtractor, Consumer<T> operation) {
+        delegate.consume(scope, message, idExtractor, operation);
     }
 
     @Override
-    public void consume(Set<UUID> ids, Consumer<Set<UUID>> operation) {
-        delegate.consume(ids, operation);
+    public void consume(String scope, Set<UUID> ids, Consumer<Set<UUID>> operation) {
+        delegate.consume(scope, ids, operation);
     }
 
     @Override
-    public <T> void consume(List<T> messages, EventIdExtractor<T> idExtractor, Consumer<List<T>> operation) {
-        delegate.consume(messages, idExtractor, operation);
+    public <T> void consume(String scope,
+                            List<T> messages,
+                            EventIdExtractor<T> idExtractor,
+                            Consumer<List<T>> operation) {
+        delegate.consume(scope, messages, idExtractor, operation);
     }
 }

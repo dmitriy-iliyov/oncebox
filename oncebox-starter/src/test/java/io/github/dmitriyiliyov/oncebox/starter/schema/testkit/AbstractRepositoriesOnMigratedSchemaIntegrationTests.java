@@ -456,51 +456,54 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
     // InboxRepository
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(UUID) when the id is new should return 1 and stamp consumed_at by"
-            + " the database clock")
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, UUID) when the id is new should return 1 and stamp"
+            + " consumed_at by the database clock")
     void inboxSaveIfAbsent_whenIdIsNew_shouldReturnOneAndStampConsumedAtByDatabaseClock() {
         inRolledBackTransaction(inbox::saveIfAbsent_whenIdIsNew_shouldReturnOneAndStampConsumedAtByDatabaseClock);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(UUID) when the id is already recorded should return 0")
-    void inboxSaveIfAbsent_whenIdIsAlreadyRecorded_shouldReturnZero() {
-        inRolledBackTransaction(inbox::saveIfAbsent_whenIdIsAlreadyRecorded_shouldReturnZero);
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, UUID) when the id is already recorded in the scope should"
+            + " return 0")
+    void inboxSaveIfAbsent_whenIdIsAlreadyRecordedInScope_shouldReturnZero() {
+        inRolledBackTransaction(inbox::saveIfAbsent_whenIdIsAlreadyRecordedInScope_shouldReturnZero);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(Set) when every id is new should return all of them and stamp"
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when every id is new should return all of them and stamp"
             + " consumed_at")
     void inboxSaveIfAbsentBatch_whenEveryIdIsNew_shouldReturnAllAndStampConsumedAt() {
         inRolledBackTransaction(inbox::saveIfAbsentBatch_whenEveryIdIsNew_shouldReturnAllAndStampConsumedAt);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(Set) when some ids are recorded should return only the new ones")
-    void inboxSaveIfAbsentBatch_whenSomeIdsAreRecorded_shouldReturnOnlyNewOnes() {
-        inRolledBackTransaction(inbox::saveIfAbsentBatch_whenSomeIdsAreRecorded_shouldReturnOnlyNewOnes);
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when some ids are recorded in the scope should return"
+            + " only the new ones")
+    void inboxSaveIfAbsentBatch_whenSomeIdsAreRecordedInScope_shouldReturnOnlyNewOnes() {
+        inRolledBackTransaction(inbox::saveIfAbsentBatch_whenSomeIdsAreRecordedInScope_shouldReturnOnlyNewOnes);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(Set) when every id is recorded should return empty set")
-    void inboxSaveIfAbsentBatch_whenEveryIdIsRecorded_shouldReturnEmptySet() {
-        inRolledBackTransaction(inbox::saveIfAbsentBatch_whenEveryIdIsRecorded_shouldReturnEmptySet);
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when every id is recorded in the scope should return"
+            + " empty set")
+    void inboxSaveIfAbsentBatch_whenEveryIdIsRecordedInScope_shouldReturnEmptySet() {
+        inRolledBackTransaction(inbox::saveIfAbsentBatch_whenEveryIdIsRecordedInScope_shouldReturnEmptySet);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(Set) when ids are empty should return empty set")
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when ids are empty should return empty set")
     void inboxSaveIfAbsentBatch_whenIdsAreEmpty_shouldReturnEmptySet() {
         inRolledBackTransaction(inbox::saveIfAbsentBatch_whenIdsAreEmpty_shouldReturnEmptySet);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(Set) when ids are null should throw NullPointerException")
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when ids are null should throw NullPointerException")
     void inboxSaveIfAbsentBatch_whenIdsAreNull_shouldThrowNullPointerException() {
         inRolledBackTransaction(inbox::saveIfAbsentBatch_whenIdsAreNull_shouldThrowNullPointerException);
     }
 
     @Test
-    @DisplayName("IT InboxRepository.saveIfAbsent(Set) when the batch is large should record every id")
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when the batch is large should record every id")
     void inboxSaveIfAbsentBatch_whenBatchIsLarge_shouldRecordEveryId() {
         inRolledBackTransaction(inbox::saveIfAbsentBatch_whenBatchIsLarge_shouldRecordEveryId);
     }
@@ -535,6 +538,60 @@ abstract class AbstractRepositoriesOnMigratedSchemaIntegrationTests {
             + " fresh record")
     void inboxDeleteBatchOlderThan_whenJvmRunsInAnotherZone_shouldKeepFreshRecord() {
         inRolledBackTransaction(inbox::deleteBatchOlderThan_whenJvmRunsInAnotherZone_shouldKeepFreshRecord);
+    }
+
+    @Test
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, UUID) when the id is recorded in another scope should"
+            + " record it in each scope")
+    void inboxSaveIfAbsent_whenIdIsRecordedInAnotherScope_shouldRecordItInEachScope() {
+        inRolledBackTransaction(
+                inbox::saveIfAbsent_whenIdIsRecordedInAnotherScope_shouldRecordItInEachScope
+        );
+    }
+
+    @Test
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, Set) when an id is recorded in another scope should return"
+            + " it as new")
+    void inboxSaveIfAbsentBatch_whenIdIsRecordedInAnotherScope_shouldReturnItAsNew() {
+        inRolledBackTransaction(
+                inbox::saveIfAbsentBatch_whenIdIsRecordedInAnotherScope_shouldReturnItAsNew
+        );
+    }
+
+    @Test
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, UUID) when scopes differ only in case should treat them as"
+            + " different")
+    void inboxSaveIfAbsent_whenScopesDifferOnlyInCase_shouldTreatThemAsDifferent() {
+        inRolledBackTransaction(
+                inbox::saveIfAbsent_whenScopesDifferOnlyInCase_shouldTreatThemAsDifferent
+        );
+    }
+
+    @Test
+    @DisplayName("IT InboxRepository.saveIfAbsent(String, UUID) when the scope is 255 multi-byte characters should"
+            + " keep it whole")
+    void inboxSaveIfAbsent_whenScopeIs255MultiByteCharacters_shouldKeepItWhole() {
+        inRolledBackTransaction(
+                inbox::saveIfAbsent_whenScopeIs255MultiByteCharacters_shouldKeepItWhole
+        );
+    }
+
+    @Test
+    @DisplayName("IT InboxRepository.deleteBatchOlderThan() when an id is old in one scope and fresh in another"
+            + " should delete only the old record")
+    void inboxDeleteBatchOlderThan_whenIdIsOldInOneScopeAndFreshInAnother_shouldDeleteOnlyOldRecord() {
+        inRolledBackTransaction(
+                inbox::deleteBatchOlderThan_whenIdIsOldInOneScopeAndFreshInAnother_shouldDeleteOnlyOldRecord
+        );
+    }
+
+    @Test
+    @DisplayName("IT InboxRepository.deleteBatchOlderThan() when an id is old in several scopes should count each"
+            + " record against batchSize")
+    void inboxDeleteBatchOlderThan_whenIdIsOldInSeveralScopes_shouldCountEveryRecordAgainstBatchSize() {
+        inRolledBackTransaction(
+                inbox::deleteBatchOlderThan_whenIdIsOldInSeveralScopes_shouldCountEveryRecordAgainstBatchSize
+        );
     }
 
     // DistributedLockRepository

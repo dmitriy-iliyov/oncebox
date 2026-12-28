@@ -51,6 +51,20 @@ public class RabbitBrokerConfig {
         return BindingBuilder.bind(e2eAtMostOnceEventsQueue).to(e2eAtMostOnceEventsExchange).with("#");
     }
 
+    @Bean
+    public Declarables e2eFanOutTopology() {
+        TopicExchange exchange = new TopicExchange(E2eEvents.FAN_OUT_TOPIC);
+        Queue first = QueueBuilder.durable(E2eEvents.FAN_OUT_FIRST_QUEUE).build();
+        Queue second = QueueBuilder.durable(E2eEvents.FAN_OUT_SECOND_QUEUE).build();
+        Queue atMostOnce = QueueBuilder.durable(E2eEvents.FAN_OUT_AT_MOST_ONCE_QUEUE).build();
+        return new Declarables(
+                exchange, first, second, atMostOnce,
+                BindingBuilder.bind(first).to(exchange).with("#"),
+                BindingBuilder.bind(second).to(exchange).with("#"),
+                BindingBuilder.bind(atMostOnce).to(exchange).with("#")
+        );
+    }
+
     /**
      * Dedicated sender template resolved by the library via {@code oncebox.outbox.sender.bean-name}.
      * {@code mandatory=true} is required for at-least-once so unroutable messages are reported back.

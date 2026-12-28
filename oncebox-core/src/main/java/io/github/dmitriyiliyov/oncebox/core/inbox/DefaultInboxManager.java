@@ -18,14 +18,14 @@ public class DefaultInboxManager implements InboxManager {
 
     @Transactional
     @Override
-    public boolean tryConsume(UUID id) {
-        return repository.saveIfAbsent(id) == 1;
+    public boolean tryConsume(String scope, UUID id) {
+        return repository.saveIfAbsent(scope, id) == 1;
     }
 
     @Transactional
     @Override
-    public Set<UUID> tryConsumeAndGetDuplicates(Set<UUID> ids) {
-        Set<UUID> unconsumedIds = repository.saveIfAbsent(ids);
+    public Set<UUID> tryConsumeAndGetDuplicates(String scope, Set<UUID> ids) {
+        Set<UUID> unconsumedIds = repository.saveIfAbsent(scope, ids);
         return ids.stream()
                 .filter(id -> !unconsumedIds.contains(id))
                 .collect(Collectors.toSet());

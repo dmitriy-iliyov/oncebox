@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 @ExtendWith(MockitoExtension.class)
 class AbstractIdempotentConsumerDecoratorUnitTests {
 
+    private static final String SCOPE = "orders-consumer";
     private static final UUID EVENT_ID = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
     @Mock
@@ -50,10 +51,10 @@ class AbstractIdempotentConsumerDecoratorUnitTests {
         Runnable operation = () -> { };
 
         // when
-        tested.consume(EVENT_ID, operation);
+        tested.consume(SCOPE, EVENT_ID, operation);
 
         // then
-        verify(delegate).consume(EVENT_ID, operation);
+        verify(delegate).consume(SCOPE, EVENT_ID, operation);
         verifyNoMoreInteractions(delegate);
     }
 
@@ -64,10 +65,10 @@ class AbstractIdempotentConsumerDecoratorUnitTests {
         Consumer<String> operation = message -> { };
 
         // when
-        tested.consume("message", idExtractor, operation);
+        tested.consume(SCOPE, "message", idExtractor, operation);
 
         // then
-        verify(delegate).consume("message", idExtractor, operation);
+        verify(delegate).consume(SCOPE, "message", idExtractor, operation);
         verifyNoMoreInteractions(delegate);
     }
 
@@ -79,10 +80,10 @@ class AbstractIdempotentConsumerDecoratorUnitTests {
         Consumer<Set<UUID>> operation = newIds -> { };
 
         // when
-        tested.consume(ids, operation);
+        tested.consume(SCOPE, ids, operation);
 
         // then
-        verify(delegate).consume(ids, operation);
+        verify(delegate).consume(SCOPE, ids, operation);
         verifyNoMoreInteractions(delegate);
     }
 
@@ -94,10 +95,10 @@ class AbstractIdempotentConsumerDecoratorUnitTests {
         Consumer<List<String>> operation = newMessages -> { };
 
         // when
-        tested.consume(messages, idExtractor, operation);
+        tested.consume(SCOPE, messages, idExtractor, operation);
 
         // then
-        verify(delegate).consume(messages, idExtractor, operation);
+        verify(delegate).consume(SCOPE, messages, idExtractor, operation);
         verifyNoMoreInteractions(delegate);
     }
 

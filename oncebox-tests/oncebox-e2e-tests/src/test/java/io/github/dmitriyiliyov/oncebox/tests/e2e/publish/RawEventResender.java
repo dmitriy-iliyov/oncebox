@@ -8,5 +8,5 @@ import java.util.UUID;
  */
 public interface RawEventResender {
 
-    void resend(UUID eventId, String eventType, String payloadType, String payloadJson);
+    void resend(String topic, UUID eventId, String eventType, String payloadType, String payloadJson);
 }

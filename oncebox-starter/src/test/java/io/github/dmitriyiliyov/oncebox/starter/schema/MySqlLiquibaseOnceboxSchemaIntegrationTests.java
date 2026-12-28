@@ -80,9 +80,9 @@ class MySqlLiquibaseOnceboxSchemaIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add aggregate_key and keep the rows")
-    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows() {
-        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows();
+    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add the new columns and keep the rows")
+    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows() {
+        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows();
     }
 
     @Test

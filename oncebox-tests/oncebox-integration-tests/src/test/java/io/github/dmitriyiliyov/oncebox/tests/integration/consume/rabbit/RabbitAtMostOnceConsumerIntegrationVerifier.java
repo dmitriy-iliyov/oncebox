@@ -3,6 +3,7 @@ package io.github.dmitriyiliyov.oncebox.tests.integration.consume.rabbit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.ConsumerVariant;
+import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.InboxRow;
 import io.github.dmitriyiliyov.oncebox.tests.integration.domain.BusinessEvent;
 import io.github.dmitriyiliyov.oncebox.tests.integration.utils.IdExtractor;
 import org.awaitility.Awaitility;
@@ -87,7 +88,8 @@ public class RabbitAtMostOnceConsumerIntegrationVerifier {
         send(baseQueue, eventIds, verifyIds);
         awaitEveryEventRanOnceOnly(eventIds);
 
-        assertThat(selectConsumedEventIds()).containsExactlyInAnyOrderElementsOf(eventIds);
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitAtMostOnceBusinessService.SCOPE, eventIds));
         assertThat(selectBusinessVerifyIds()).containsExactlyInAnyOrderElementsOf(verifyIds);
     }
 
@@ -134,11 +136,8 @@ public class RabbitAtMostOnceConsumerIntegrationVerifier {
         );
     }
 
-    private List<UUID> selectConsumedEventIds() {
-        return jdbcTemplate.query(
-                "SELECT id FROM inbox_events",
-                (rs, n) -> idExtractor.extract("id", rs)
-        );
+    private List<InboxRow> selectInboxRows() {
+        return InboxRow.selectAll(jdbcTemplate, idExtractor);
     }
 
     private static List<UUID> generateIds(int count) {

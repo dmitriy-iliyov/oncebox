@@ -1,7 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.tests.e2e.publish;
 
 import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
-import io.github.dmitriyiliyov.oncebox.tests.e2e.domain.E2eEvents;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
@@ -18,10 +17,10 @@ public class KafkaRawEventResender implements RawEventResender {
     }
 
     @Override
-    public void resend(UUID eventId, String eventType, String payloadType, String payloadJson) {
+    public void resend(String topic, UUID eventId, String eventType, String payloadType, String payloadJson) {
         Message<String> message = MessageBuilder
                 .withPayload(payloadJson)
-                .setHeader(KafkaHeaders.TOPIC, E2eEvents.TOPIC)
+                .setHeader(KafkaHeaders.TOPIC, topic)
                 .setHeader(OnceboxHeaders.EVENT_ID.getValue(), eventId.toString())
                 .setHeader(OnceboxHeaders.EVENT_TYPE.getValue(), eventType)
                 .setHeader(OnceboxHeaders.EVENT_PAYLOAD_TYPE.getValue(), payloadType)

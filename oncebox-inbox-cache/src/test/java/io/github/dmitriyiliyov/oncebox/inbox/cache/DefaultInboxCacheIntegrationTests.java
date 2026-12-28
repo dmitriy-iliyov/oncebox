@@ -27,6 +27,7 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
     private DefaultInboxCache decorator;
 
     private static final String CACHE_NAME = "oncebox:inbox";
+    private static final String SCOPE = "orders-consumer";
 
     DefaultInboxCacheIntegrationTests(@Qualifier("redisIntegrationTestsCacheManager") CacheManager cacheManager,
                                       @Autowired RedisConnectionFactory connectionFactory) {
@@ -66,7 +67,7 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
     void isConsumed_cacheMiss_callsDelegateAndCaches() {
         UUID id = UUID.randomUUID();
 
-        boolean result = decorator.isConsumed(id);
+        boolean result = decorator.isConsumed(SCOPE, id);
 
         Assertions.assertThat(result).isFalse();
     }
@@ -75,10 +76,10 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
     @DisplayName("IT isConsumed() cache hit - does not call delegate")
     void isConsumed_cacheHit_doesNotCallDelegate() {
         UUID id = UUID.randomUUID();
-        decorator.isConsumed(id);
-        decorator.consume(id);
+        decorator.isConsumed(SCOPE, id);
+        decorator.consume(SCOPE, id);
 
-        boolean result = decorator.isConsumed(id);
+        boolean result = decorator.isConsumed(SCOPE, id);
 
         Assertions.assertThat(result).isTrue();
     }
@@ -88,8 +89,8 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
     void isConsumed_delegateReturnsTrue_resultTryTrueAndCached() {
         UUID id = UUID.randomUUID();
 
-        decorator.consume(id);
-        boolean second = decorator.isConsumed(id);
+        decorator.consume(SCOPE, id);
+        boolean second = decorator.isConsumed(SCOPE, id);
 
         Assertions.assertThat(second).isTrue();
     }
@@ -100,26 +101,22 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
         UUID id1 = UUID.randomUUID();
         UUID id2 = UUID.randomUUID();
 
-        decorator.isConsumed(id1);
-        decorator.isConsumed(id2);
+        decorator.consume(SCOPE, id1);
 
-        decorator.consume(id1);
-        decorator.consume(id2);
-
-        assertTrue(decorator.isConsumed(id1));
-        assertTrue(decorator.isConsumed(id2));
+        assertTrue(decorator.isConsumed(SCOPE, id1));
+        assertFalse(decorator.isConsumed(SCOPE, id2));
     }
 
     @Test
     @DisplayName("IT isConsumed() after cache clear - calls delegate again")
     void isConsumed_afterCacheClear_callsDelegateAgain() {
         UUID id = UUID.randomUUID();
-        decorator.isConsumed(id);
-        decorator.consume(id);
-        decorator.isConsumed(id);
+        decorator.isConsumed(SCOPE, id);
+        decorator.consume(SCOPE, id);
+        decorator.isConsumed(SCOPE, id);
 
         cacheManager.getCache(CACHE_NAME).clear();
-        assertFalse(decorator.isConsumed(id));
+        assertFalse(decorator.isConsumed(SCOPE, id));
     }
 
     @Test
@@ -127,11 +124,11 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
     void consume_shouldStoreEmptyStringInCache() {
         UUID id = UUID.randomUUID();
 
-        decorator.consume(id);
+        decorator.consume(SCOPE, id);
 
         Cache cache = cacheManager.getCache(CACHE_NAME);
         Assertions.assertThat(cache).isNotNull();
-        Assertions.assertThat(cache.get(id, String.class)).isEqualTo("");
+        Assertions.assertThat(cache.get(key(id), String.class)).isEqualTo("");
     }
 
     @Test
@@ -148,12 +145,16 @@ class DefaultInboxCacheIntegrationTests extends BaseRedisIntegrationTests {
         UUID id = UUID.randomUUID();
 
         // when
-        transactionTemplate.executeWithoutResult(status -> tested.consume(id));
+        transactionTemplate.executeWithoutResult(status -> tested.consume(SCOPE, id));
 
         // then
         // read through the plain manager: same Redis entry, no decorator in the way
-        Assertions.assertThat(cacheManager.getCache(CACHE_NAME).get(id.toString(), String.class))
+        Assertions.assertThat(cacheManager.getCache(CACHE_NAME).get(key(id), String.class))
                 .as("cache entry of the id consumed in the committed transaction")
                 .isEqualTo("");
+    }
+
+    private static String key(UUID id) {
+        return SCOPE + ":" + id;
     }
 }

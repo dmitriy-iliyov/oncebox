@@ -1,8 +1,10 @@
 BEGIN
 EXECUTE IMMEDIATE '
         CREATE TABLE inbox_events (
-            id RAW(16) PRIMARY KEY,
-            consumed_at TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
+            scope VARCHAR2(255 CHAR) NOT NULL,
+            id RAW(16) NOT NULL,
+            consumed_at TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
+            PRIMARY KEY (scope, id)
         )';
 EXCEPTION WHEN OTHERS THEN
     IF SQLCODE != -955 THEN RAISE; END IF;

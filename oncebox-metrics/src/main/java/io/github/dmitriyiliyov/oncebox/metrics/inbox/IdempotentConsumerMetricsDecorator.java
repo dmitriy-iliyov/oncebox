@@ -6,10 +6,7 @@ import io.github.dmitriyiliyov.oncebox.core.inbox.IdempotentConsumer;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 public class IdempotentConsumerMetricsDecorator extends AbstractIdempotentConsumerDecorator {
@@ -23,9 +20,9 @@ public class IdempotentConsumerMetricsDecorator extends AbstractIdempotentConsum
     }
 
     @Override
-    public void consume(UUID eventId, Runnable operation) {
+    public void consume(String scope, UUID eventId, Runnable operation) {
         try {
-            super.consume(eventId, operation);
+            super.consume(scope, eventId, operation);
         } catch (Exception e) {
             fails.increment();
             throw e;
@@ -33,9 +30,9 @@ public class IdempotentConsumerMetricsDecorator extends AbstractIdempotentConsum
     }
 
     @Override
-    public <T> void consume(T message, EventIdExtractor<T> idExtractor, Consumer<T> operation) {
+    public <T> void consume(String scope, T message, EventIdExtractor<T> idExtractor, Consumer<T> operation) {
         try {
-            super.consume(message, idExtractor, operation);
+            super.consume(scope, message, idExtractor, operation);
         } catch (Exception e) {
             fails.increment();
             throw e;
@@ -43,22 +40,30 @@ public class IdempotentConsumerMetricsDecorator extends AbstractIdempotentConsum
     }
 
     @Override
-    public void consume(Set<UUID> ids, Consumer<Set<UUID>> operation) {
+    public void consume(String scope, Set<UUID> ids, Consumer<Set<UUID>> operation) {
         try {
-            super.consume(ids, operation);
+            super.consume(scope, ids, operation);
         } catch (Exception e) {
-            fails.increment(ids.size());
+            fails.increment(sizeOf(ids));
             throw e;
         }
     }
 
     @Override
-    public <T> void consume(List<T> messages, EventIdExtractor<T> idExtractor, Consumer<List<T>> operation) {
+    public <T> void consume(String scope,
+                            List<T> messages,
+                            EventIdExtractor<T> idExtractor,
+                            Consumer<List<T>> operation) {
         try {
-            super.consume(messages, idExtractor, operation);
+            super.consume(scope, messages, idExtractor, operation);
         } catch (Exception e) {
-            fails.increment(messages.size());
+            fails.increment(sizeOf(messages));
             throw e;
         }
+    }
+
+    // a null batch is legal and can still fail, on its scope
+    private static int sizeOf(Collection<?> batch) {
+        return batch == null ? 0 : batch.size();
     }
 }

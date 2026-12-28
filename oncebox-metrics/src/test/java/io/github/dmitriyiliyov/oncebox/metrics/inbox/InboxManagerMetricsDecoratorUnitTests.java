@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ExtendWith(MockitoExtension.class)
 class InboxManagerMetricsDecoratorUnitTests {
 
+    private static final String SCOPE = "orders-consumer";
+
     @Mock
     private InboxManager delegate;
 
@@ -67,12 +69,12 @@ class InboxManagerMetricsDecoratorUnitTests {
     @DisplayName("UT tryConsume() when event not consumed should increment consumed counter")
     void tryConsume_whenEventNotConsumed_shouldIncrementConsumedCounter() {
         UUID id = UUID.randomUUID();
-        Mockito.when(delegate.tryConsume(id)).thenReturn(true);
+        Mockito.when(delegate.tryConsume(SCOPE, id)).thenReturn(true);
 
-        boolean result = decorator.tryConsume(id);
+        boolean result = decorator.tryConsume(SCOPE, id);
 
         Assertions.assertThat(result).isTrue();
-        Mockito.verify(delegate).tryConsume(id);
+        Mockito.verify(delegate).tryConsume(SCOPE, id);
         Mockito.verify(consumedCounter, Mockito.times(1)).increment();
         Mockito.verifyNoInteractions(duplicatedCounter);
     }
@@ -81,12 +83,12 @@ class InboxManagerMetricsDecoratorUnitTests {
     @DisplayName("UT tryConsume() when event already consumed should increment duplicated counter")
     void tryConsume_whenEventAlreadyConsumed_shouldIncrementDuplicatedCounter() {
         UUID id = UUID.randomUUID();
-        Mockito.when(delegate.tryConsume(id)).thenReturn(false);
+        Mockito.when(delegate.tryConsume(SCOPE, id)).thenReturn(false);
 
-        boolean result = decorator.tryConsume(id);
+        boolean result = decorator.tryConsume(SCOPE, id);
 
         Assertions.assertThat(result).isFalse();
-        Mockito.verify(delegate).tryConsume(id);
+        Mockito.verify(delegate).tryConsume(SCOPE, id);
         Mockito.verify(consumedCounter, Mockito.never()).increment();
         Mockito.verify(duplicatedCounter, Mockito.times(1)).increment();
     }
@@ -96,12 +98,12 @@ class InboxManagerMetricsDecoratorUnitTests {
     void tryConsumeAndGetDuplicates_whenNoDuplicates_shouldIncrementConsumedCounterWithTotalCount() {
         Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         Set<UUID> alreadyConsumed = Set.of();
-        Mockito.when(delegate.tryConsumeAndGetDuplicates(ids)).thenReturn(alreadyConsumed);
+        Mockito.when(delegate.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(alreadyConsumed);
 
-        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(ids);
+        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(SCOPE, ids);
 
         Assertions.assertThat(result).isEmpty();
-        Mockito.verify(delegate).tryConsumeAndGetDuplicates(ids);
+        Mockito.verify(delegate).tryConsumeAndGetDuplicates(SCOPE, ids);
         Mockito.verifyNoInteractions(duplicatedCounter);
         Mockito.verify(consumedCounter).increment(3.0);
     }
@@ -113,12 +115,12 @@ class InboxManagerMetricsDecoratorUnitTests {
         UUID id2 = UUID.randomUUID();
         Set<UUID> ids = Set.of(id1, id2);
         Set<UUID> alreadyConsumed = Set.of(id1, id2);
-        Mockito.when(delegate.tryConsumeAndGetDuplicates(ids)).thenReturn(alreadyConsumed);
+        Mockito.when(delegate.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(alreadyConsumed);
 
-        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(ids);
+        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(SCOPE, ids);
 
         Assertions.assertThat(result).hasSize(2);
-        Mockito.verify(delegate).tryConsumeAndGetDuplicates(ids);
+        Mockito.verify(delegate).tryConsumeAndGetDuplicates(SCOPE, ids);
         Mockito.verify(duplicatedCounter).increment(2.0);
         Mockito.verify(consumedCounter).increment(0.0);
     }
@@ -131,12 +133,12 @@ class InboxManagerMetricsDecoratorUnitTests {
         UUID id3 = UUID.randomUUID();
         Set<UUID> ids = Set.of(id1, id2, id3);
         Set<UUID> alreadyConsumed = Set.of(id1);
-        Mockito.when(delegate.tryConsumeAndGetDuplicates(ids)).thenReturn(alreadyConsumed);
+        Mockito.when(delegate.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(alreadyConsumed);
 
-        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(ids);
+        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(SCOPE, ids);
 
         Assertions.assertThat(result).hasSize(1);
-        Mockito.verify(delegate).tryConsumeAndGetDuplicates(ids);
+        Mockito.verify(delegate).tryConsumeAndGetDuplicates(SCOPE, ids);
         Mockito.verify(duplicatedCounter).increment(1.0);
         Mockito.verify(consumedCounter).increment(2.0);
     }
@@ -146,12 +148,12 @@ class InboxManagerMetricsDecoratorUnitTests {
     void tryConsumeAndGetDuplicates_whenEmptySet_shouldAddZeroToConsumedCounterOnly() {
         Set<UUID> ids = Set.of();
         Set<UUID> alreadyConsumed = Set.of();
-        Mockito.when(delegate.tryConsumeAndGetDuplicates(ids)).thenReturn(alreadyConsumed);
+        Mockito.when(delegate.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(alreadyConsumed);
 
-        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(ids);
+        Set<UUID> result = decorator.tryConsumeAndGetDuplicates(SCOPE, ids);
 
         Assertions.assertThat(result).isEmpty();
-        Mockito.verify(delegate).tryConsumeAndGetDuplicates(ids);
+        Mockito.verify(delegate).tryConsumeAndGetDuplicates(SCOPE, ids);
         Mockito.verifyNoInteractions(duplicatedCounter);
         Mockito.verify(consumedCounter).increment(0.0);
     }

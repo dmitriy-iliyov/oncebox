@@ -21,6 +21,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class IdempotentConsumerCacheDecoratorUnitTests {
 
+    private static final String SCOPE = "orders-consumer";
+
     @Mock
     private IdempotentConsumer delegate;
 
@@ -48,22 +50,52 @@ class IdempotentConsumerCacheDecoratorUnitTests {
     }
 
     @Test
+    @DisplayName("UT consume(UUID, Runnable) when scope is blank should throw without reading the cache")
+    void consumeRunnable_whenScopeIsBlank_shouldThrowWithoutReadingCache() {
+        // given
+        Runnable operation = mock(Runnable.class);
+        decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
+
+        // when / then
+        assertThatThrownBy(() -> decorator.consume(" ", UUID.randomUUID(), operation))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("scope cannot be empty or blank");
+        Mockito.verifyNoInteractions(delegate, cache, operation);
+    }
+
+    @Test
+    @DisplayName("UT consume(T, EventIdExtractor, Consumer) when scope is blank should throw without reading the cache")
+    void consumeMessage_whenScopeIsBlank_shouldThrowWithoutReadingCache() {
+        // given
+        EventIdExtractor<String> extractor = mock(EventIdExtractor.class);
+        Consumer<String> operation = mock(Consumer.class);
+        decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
+
+        // when / then
+        assertThatThrownBy(() -> decorator.consume(" ", "test-message", extractor, operation))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("scope cannot be empty or blank");
+        Mockito.verifyNoInteractions(delegate, cache, extractor, operation);
+    }
+
+    @Test
     @DisplayName("UT consume(UUID, Runnable) when cache hit should return without executing delegate")
     void consumeRunnable_whenCacheHit_shouldReturnWithoutExecutingDelegate() {
         // given
         UUID id = UUID.randomUUID();
         Runnable operation = mock(Runnable.class);
-        when(cache.isConsumed(id)).thenReturn(true);
+        when(cache.isConsumed(SCOPE, id)).thenReturn(true);
 
         decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
 
         // when
-        decorator.consume(id, operation);
+        decorator.consume(SCOPE, id, operation);
 
         // then
-        Mockito.verify(cache).isConsumed(id);
-        Mockito.verify(delegate, Mockito.never()).consume(Mockito.any(UUID.class), Mockito.any(Runnable.class));
-        Mockito.verify(cache, Mockito.never()).consume(id);
+        Mockito.verify(cache).isConsumed(SCOPE, id);
+        Mockito.verify(delegate, Mockito.never())
+                .consume(Mockito.any(), Mockito.any(UUID.class), Mockito.any(Runnable.class));
+        Mockito.verify(cache, Mockito.never()).consume(SCOPE, id);
     }
 
     @Test
@@ -72,17 +104,51 @@ class IdempotentConsumerCacheDecoratorUnitTests {
         // given
         UUID id = UUID.randomUUID();
         Runnable operation = mock(Runnable.class);
-        when(cache.isConsumed(id)).thenReturn(false);
+        when(cache.isConsumed(SCOPE, id)).thenReturn(false);
 
         decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
 
         // when
-        decorator.consume(id, operation);
+        decorator.consume(SCOPE, id, operation);
 
         // then
-        Mockito.verify(cache).isConsumed(id);
-        Mockito.verify(delegate).consume(id, operation);
-        Mockito.verify(cache).consume(id);
+        Mockito.verify(cache).isConsumed(SCOPE, id);
+        Mockito.verify(delegate).consume(SCOPE, id, operation);
+        Mockito.verify(cache).consume(SCOPE, id);
+    }
+
+    @Test
+    @DisplayName("UT consume(UUID, Runnable) when the delegate throws should rethrow and not cache the id")
+    void consumeRunnable_whenDelegateThrows_shouldRethrowAndNotCacheId() {
+        // given
+        UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        Runnable operation = mock(Runnable.class);
+        RuntimeException failure = new IllegalStateException("failed");
+        Mockito.doThrow(failure).when(delegate).consume(SCOPE, id, operation);
+        decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
+
+        // when / then
+        assertThatThrownBy(() -> decorator.consume(SCOPE, id, operation)).isSameAs(failure);
+        Mockito.verify(cache, Mockito.never()).consume(Mockito.any(), Mockito.any());
+    }
+
+    @Test
+    @DisplayName("UT consume(Message, Extractor, Consumer) when the delegate throws should rethrow and not cache the id")
+    @SuppressWarnings("unchecked")
+    void consumeMessage_whenDelegateThrows_shouldRethrowAndNotCacheId() {
+        // given
+        String message = "test-message";
+        UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        EventIdExtractor<String> extractor = mock(EventIdExtractor.class);
+        Consumer<String> operation = mock(Consumer.class);
+        RuntimeException failure = new IllegalStateException("failed");
+        when(extractor.extract(message)).thenReturn(id);
+        Mockito.doThrow(failure).when(delegate).consume(SCOPE, message, extractor, operation);
+        decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
+
+        // when / then
+        assertThatThrownBy(() -> decorator.consume(SCOPE, message, extractor, operation)).isSameAs(failure);
+        Mockito.verify(cache, Mockito.never()).consume(Mockito.any(), Mockito.any());
     }
 
     @Test
@@ -96,18 +162,18 @@ class IdempotentConsumerCacheDecoratorUnitTests {
         Consumer<String> operation = mock(Consumer.class);
 
         when(extractor.extract(message)).thenReturn(id);
-        when(cache.isConsumed(id)).thenReturn(true);
+        when(cache.isConsumed(SCOPE, id)).thenReturn(true);
 
         decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
 
         // when
-        decorator.consume(message, extractor, operation);
+        decorator.consume(SCOPE, message, extractor, operation);
 
         // then
         Mockito.verify(extractor).extract(message);
-        Mockito.verify(cache).isConsumed(id);
-        Mockito.verify(delegate, Mockito.never()).consume(message, extractor, operation);
-        Mockito.verify(cache, Mockito.never()).consume(id);
+        Mockito.verify(cache).isConsumed(SCOPE, id);
+        Mockito.verify(delegate, Mockito.never()).consume(SCOPE, message, extractor, operation);
+        Mockito.verify(cache, Mockito.never()).consume(SCOPE, id);
     }
 
     @Test
@@ -121,18 +187,18 @@ class IdempotentConsumerCacheDecoratorUnitTests {
         Consumer<String> operation = mock(Consumer.class);
 
         when(extractor.extract(message)).thenReturn(id);
-        when(cache.isConsumed(id)).thenReturn(false);
+        when(cache.isConsumed(SCOPE, id)).thenReturn(false);
 
         decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
 
         // when
-        decorator.consume(message, extractor, operation);
+        decorator.consume(SCOPE, message, extractor, operation);
 
         // then
         Mockito.verify(extractor).extract(message);
-        Mockito.verify(cache).isConsumed(id);
-        Mockito.verify(delegate).consume(message, extractor, operation);
-        Mockito.verify(cache).consume(id);
+        Mockito.verify(cache).isConsumed(SCOPE, id);
+        Mockito.verify(delegate).consume(SCOPE, message, extractor, operation);
+        Mockito.verify(cache).consume(SCOPE, id);
     }
 
     @Test
@@ -146,10 +212,10 @@ class IdempotentConsumerCacheDecoratorUnitTests {
         decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
 
         // when
-        decorator.consume(ids, operation);
+        decorator.consume(SCOPE, ids, operation);
 
         // then
-        Mockito.verify(delegate).consume(ids, operation);
+        Mockito.verify(delegate).consume(SCOPE, ids, operation);
         Mockito.verifyNoInteractions(cache);
     }
 
@@ -165,10 +231,10 @@ class IdempotentConsumerCacheDecoratorUnitTests {
         decorator = new IdempotentConsumerCacheDecorator(delegate, cache);
 
         // when
-        decorator.consume(messages, extractor, operation);
+        decorator.consume(SCOPE, messages, extractor, operation);
 
         // then
-        Mockito.verify(delegate).consume(messages, extractor, operation);
+        Mockito.verify(delegate).consume(SCOPE, messages, extractor, operation);
         Mockito.verifyNoInteractions(cache);
     }
 }

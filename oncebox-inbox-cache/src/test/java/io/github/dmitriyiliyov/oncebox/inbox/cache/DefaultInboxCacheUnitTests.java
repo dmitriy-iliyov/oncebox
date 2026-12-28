@@ -22,6 +22,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class DefaultInboxCacheUnitTests {
 
+    private static final String SCOPE = "orders-consumer";
+
     @Mock
     private CacheManager cacheManager;
 
@@ -91,64 +93,45 @@ class DefaultInboxCacheUnitTests {
         String cacheName = "test-cache";
 
         when(cacheManager.getCache(cacheName)).thenReturn(cache);
-        when(cache.get(id.toString(), String.class)).thenReturn("");
+        when(cache.get(key(id), String.class)).thenReturn("");
 
         decorator = new DefaultInboxCache(cacheManager, cacheName, cacheListener);
 
         // when
-        boolean result = decorator.isConsumed(id);
+        boolean result = decorator.isConsumed(SCOPE, id);
 
         // then
         Assertions.assertThat(result).isTrue();
-        Mockito.verify(cache).get(id.toString(), String.class);
+        Mockito.verify(cache).get(key(id), String.class);
         Mockito.verify(cacheListener).onHit();
         Mockito.verify(cacheListener, Mockito.never()).onMiss();
     }
 
     @Test
-    @DisplayName("UT isConsumed() when cache miss should increment misses counter and delegate")
-    void isConsumed_whenCacheMiss_shouldIncrementMissesCounterAndDelegate() {
+    @DisplayName("UT isConsumed() when cache miss should increment misses counter")
+    void isConsumed_whenCacheMiss_shouldIncrementMissesCounter() {
         // given
         UUID id = UUID.randomUUID();
         String cacheName = "test-cache";
         when(cacheManager.getCache(cacheName)).thenReturn(cache);
-        when(cache.get(id.toString(), String.class)).thenReturn(null);
+        when(cache.get(key(id), String.class)).thenReturn(null);
 
         decorator = new DefaultInboxCache(cacheManager, cacheName, cacheListener);
 
         // when
-        boolean result = decorator.isConsumed(id);
+        boolean result = decorator.isConsumed(SCOPE, id);
 
         // then
         Assertions.assertThat(result).isFalse();
-        Mockito.verify(cache).get(id.toString(), String.class);
+        Mockito.verify(cache).get(key(id), String.class);
+        Mockito.verify(cache, Mockito.never()).put(Mockito.any(), Mockito.any());
         Mockito.verify(cacheListener).onMiss();
         Mockito.verify(cacheListener, Mockito.never()).onHit();
     }
 
     @Test
-    @DisplayName("UT isConsumed() when cache miss and delegate returns false should return false")
-    void isConsumed_whenCacheMissAndDelegateReturnsFalse_shouldReturnFalse() {
-        // given
-        UUID id = UUID.randomUUID();
-        String cacheName = "test-cache";
-        when(cacheManager.getCache(cacheName)).thenReturn(cache);
-        when(cache.get(id.toString(), String.class)).thenReturn(null);
-
-        decorator = new DefaultInboxCache(cacheManager, cacheName, cacheListener);
-
-        // when
-        boolean result = decorator.isConsumed(id);
-
-        // then
-        Assertions.assertThat(result).isFalse();
-        Mockito.verify(cache, Mockito.never()).put(id.toString(), String.class);
-        Mockito.verify(cacheListener).onMiss();
-    }
-
-    @Test
-    @DisplayName("UT consume() when cache exists should put empty string under the id as a string")
-    void consume_whenCacheExists_shouldPutEmptyStringUnderIdAsString() {
+    @DisplayName("UT consume() when cache exists should put empty string under the scope and the id")
+    void consume_whenCacheExists_shouldPutEmptyStringUnderScopeAndId() {
         // given
         UUID id = UUID.randomUUID();
         String cacheName = "test-cache";
@@ -157,10 +140,10 @@ class DefaultInboxCacheUnitTests {
         decorator = new DefaultInboxCache(cacheManager, cacheName, cacheListener);
 
         // when
-        decorator.consume(id);
+        decorator.consume(SCOPE, id);
 
         // then
-        Mockito.verify(cache).put(id.toString(), "");
+        Mockito.verify(cache).put(key(id), "");
     }
 
     @Test
@@ -173,12 +156,12 @@ class DefaultInboxCacheUnitTests {
 
         // when
         transactionTemplate().executeWithoutResult(status -> {
-            tested.consume(id);
+            tested.consume(SCOPE, id);
             Mockito.verify(cache, Mockito.never()).put(Mockito.any(), Mockito.any());
         });
 
         // then
-        Mockito.verify(cache).put(id.toString(), "");
+        Mockito.verify(cache).put(key(id), "");
     }
 
     @Test
@@ -191,7 +174,7 @@ class DefaultInboxCacheUnitTests {
 
         // when
         transactionTemplate().executeWithoutResult(status -> {
-            tested.consume(id);
+            tested.consume(SCOPE, id);
             status.setRollbackOnly();
         });
 
@@ -208,10 +191,10 @@ class DefaultInboxCacheUnitTests {
         DefaultInboxCache tested = new DefaultInboxCache(cacheManager, "test-cache", cacheListener);
 
         // when
-        transactionTemplate().executeWithoutResult(status -> tested.consume(id));
+        transactionTemplate().executeWithoutResult(status -> tested.consume(SCOPE, id));
 
         // then
-        Mockito.verify(cache).put(id.toString(), "");
+        Mockito.verify(cache).put(key(id), "");
     }
 
     @Test
@@ -224,10 +207,32 @@ class DefaultInboxCacheUnitTests {
         );
 
         // when
-        tested.consume(id);
+        tested.consume(SCOPE, id);
 
         // then
-        Assertions.assertThat(tested.isConsumed(id)).isTrue();
+        Assertions.assertThat(tested.isConsumed(SCOPE, id)).isTrue();
+    }
+
+    @Test
+    @DisplayName("UT isConsumed() when the id is consumed in another scope should return false")
+    void isConsumed_whenIdIsConsumedInAnotherScope_shouldReturnFalse() {
+        // given
+        UUID id = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        DefaultInboxCache tested = new DefaultInboxCache(
+                new ConcurrentMapCacheManager("inbox"), "inbox", cacheListener
+        );
+        tested.consume(SCOPE, id);
+
+        // when
+        boolean result = tested.isConsumed("payments-consumer", id);
+
+        // then
+        Assertions.assertThat(result).isFalse();
+        Assertions.assertThat(tested.isConsumed(SCOPE, id)).isTrue();
+    }
+
+    private static String key(UUID id) {
+        return SCOPE + ":" + id;
     }
 
     private static TransactionTemplate transactionTemplate() {

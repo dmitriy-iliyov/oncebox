@@ -130,6 +130,38 @@ final class SchemaDatabase {
                 Timestamp.from(at));
     }
 
+    // a row written with the columns of the previous release, as its repository wrote it
+    void insertPreviousReleaseInboxRow(UUID id) {
+        jdbcTemplate.update("INSERT INTO inbox_events (id) VALUES (?)", dialect.idParameter(id));
+    }
+
+    List<String> inboxScopes() {
+        return jdbcTemplate.queryForList("SELECT scope FROM inbox_events", String.class);
+    }
+
+    // lower-cased columns of the primary key in the order of the key
+    List<String> primaryKey(String table) {
+        String actualTable = tables().getOrDefault(table.toLowerCase(Locale.ROOT), table);
+        return jdbcTemplate.execute((ConnectionCallback<List<String>>) connection -> {
+            Map<Short, String> columns = new TreeMap<>();
+            DatabaseMetaData metaData = connection.getMetaData();
+            try (ResultSet rs = metaData.getPrimaryKeys(connection.getCatalog(), connection.getSchema(), actualTable)) {
+                while (rs.next()) {
+                    columns.put(rs.getShort("KEY_SEQ"), rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT));
+                }
+            }
+            return List.copyOf(columns.values());
+        });
+    }
+
+    long postgreSqlKeyFile(String table) {
+        return jdbcTemplate.queryForObject("""
+                SELECT pg_relation_filenode(conindid)
+                FROM pg_constraint
+                WHERE conrelid = ?::regclass AND contype = 'p'
+                """, Long.class, table);
+    }
+
     record Column(int size, boolean nullable) {
     }
 

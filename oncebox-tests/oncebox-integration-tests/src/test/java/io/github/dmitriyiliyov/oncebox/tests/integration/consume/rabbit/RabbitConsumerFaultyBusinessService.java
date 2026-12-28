@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 
 public class RabbitConsumerFaultyBusinessService {
 
+    public static final String SCOPE = "test-outbox-faulty-consumer";
     public static final String SINGLE_FAILING_QUEUE = "test.outbox.single.failing";
     public static final String BATCH_FAILING_QUEUE  = "test.outbox.batch.failing";
     public static final String SINGLE_ID_FAILING_QUEUE = "test.outbox.single.id.failing";
@@ -63,6 +64,7 @@ public class RabbitConsumerFaultyBusinessService {
     @Transactional
     public void listenFailing(Message<BusinessEvent> message) {
         idempotentConsumer.consume(
+                SCOPE,
                 message,
                 OnceboxHeadersUtils::extractId,
                 msg -> {
@@ -78,6 +80,7 @@ public class RabbitConsumerFaultyBusinessService {
     @Transactional
     public void listenBatchFailing(List<Message<BusinessEvent>> messages) {
         idempotentConsumer.consume(
+                SCOPE,
                 messages,
                 OnceboxHeadersUtils::extractId,
                 deduped -> {
@@ -94,6 +97,7 @@ public class RabbitConsumerFaultyBusinessService {
     public void listenSingleIdFailing(Message<BusinessEvent> message) {
         UUID eventId = OnceboxHeadersUtils.extractId(message);
         idempotentConsumer.consume(
+                SCOPE,
                 eventId,
                 () -> {
                     repository.save(message.getPayload());
@@ -112,6 +116,7 @@ public class RabbitConsumerFaultyBusinessService {
                 .collect(Collectors.toSet());
 
         idempotentConsumer.consume(
+                SCOPE,
                 allIds,
                 newIds -> {
                     List<BusinessEvent> eventsToSave = messages.stream()

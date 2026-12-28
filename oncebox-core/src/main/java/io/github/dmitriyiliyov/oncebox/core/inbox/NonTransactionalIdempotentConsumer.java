@@ -25,13 +25,14 @@ public class NonTransactionalIdempotentConsumer extends AbstractIdempotentConsum
     }
 
     @Override
-    protected void consumeAndRunOperation(UUID eventId, Runnable operation) {
-        super.consumeAndRunOperation(eventId, () -> runRecorded(Set.of(eventId), operation));
+    protected void consumeAndRunOperation(String scope, UUID eventId, Runnable operation) {
+        super.consumeAndRunOperation(scope, eventId, () -> runRecorded(Set.of(eventId), operation));
     }
 
     @Override
-    protected <T> void consumeAndRunOperation(T message, UUID eventId, Consumer<T> operation) {
+    protected <T> void consumeAndRunOperation(String scope, T message, UUID eventId, Consumer<T> operation) {
         super.consumeAndRunOperation(
+                scope,
                 message,
                 eventId,
                 m -> runRecorded(Set.of(eventId), () -> operation.accept(m))
@@ -39,16 +40,21 @@ public class NonTransactionalIdempotentConsumer extends AbstractIdempotentConsum
     }
 
     @Override
-    protected void consumeAndRunOperation(Set<UUID> ids, Consumer<Set<UUID>> operation) {
+    protected void consumeAndRunOperation(String scope, Set<UUID> ids, Consumer<Set<UUID>> operation) {
         super.consumeAndRunOperation(
+                scope,
                 ids,
                 validIds -> runRecorded(validIds, () -> operation.accept(validIds))
         );
     }
 
     @Override
-    protected <T> void consumeAndRunOperation(List<T> messages, Map<UUID, T> messageMap, Consumer<List<T>> operation) {
+    protected <T> void consumeAndRunOperation(String scope,
+                                              List<T> messages,
+                                              Map<UUID, T> messageMap,
+                                              Consumer<List<T>> operation) {
         super.consumeAndRunOperation(
+                scope,
                 messages,
                 messageMap,
                 validMessages -> runRecorded(messageMap.keySet(), () -> operation.accept(validMessages))

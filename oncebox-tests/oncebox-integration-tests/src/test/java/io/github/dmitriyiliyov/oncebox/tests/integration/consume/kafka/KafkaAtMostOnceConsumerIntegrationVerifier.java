@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.ConsumerVariant;
+import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.InboxRow;
 import io.github.dmitriyiliyov.oncebox.tests.integration.domain.BusinessEvent;
 import io.github.dmitriyiliyov.oncebox.tests.integration.utils.IdExtractor;
 import org.awaitility.Awaitility;
@@ -88,7 +89,8 @@ public class KafkaAtMostOnceConsumerIntegrationVerifier {
         send(baseTopic, eventIds, verifyIds);
         awaitEveryEventRanOnceOnly(eventIds);
 
-        assertThat(selectConsumedEventIds()).containsExactlyInAnyOrderElementsOf(eventIds);
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaAtMostOnceBusinessService.CONSUMER_GROUP, eventIds));
         assertThat(selectBusinessVerifyIds()).containsExactlyInAnyOrderElementsOf(verifyIds);
     }
 
@@ -136,11 +138,8 @@ public class KafkaAtMostOnceConsumerIntegrationVerifier {
         );
     }
 
-    private List<UUID> selectConsumedEventIds() {
-        return jdbcTemplate.query(
-                "SELECT id FROM inbox_events",
-                (rs, n) -> idExtractor.extract("id", rs)
-        );
+    private List<InboxRow> selectInboxRows() {
+        return InboxRow.selectAll(jdbcTemplate, idExtractor);
     }
 
     private static List<UUID> generateIds(int count) {

@@ -25,25 +25,28 @@ public class OracleInboxRepository implements InboxRepository {
     }
 
     @Override
-    public int saveIfAbsent(UUID id) {
+    public int saveIfAbsent(String scope, UUID id) {
         String sql = """
             MERGE INTO inbox_events t
             USING (
-                SELECT ? AS id FROM dual
+                SELECT ? AS scope, ? AS id FROM dual
             ) v_t
-            ON (t.id = v_t.id)
+            ON (t.scope = v_t.scope AND t.id = v_t.id)
             WHEN NOT MATCHED THEN
-                INSERT (id)
-                VALUES (v_t.id);
+                INSERT (scope, id)
+                VALUES (v_t.scope, v_t.id);
         """;
         return jdbcTemplate.update(
                 sql,
-                ps -> uuidHelper.setToPs(ps, 1, id)
+                ps -> {
+                    ps.setString(1, scope);
+                    uuidHelper.setToPs(ps, 2, id);
+                }
         );
     }
 
     @Override
-    public Set<UUID> saveIfAbsent(Set<UUID> ids) {
+    public Set<UUID> saveIfAbsent(String scope, Set<UUID> ids) {
         if (!RepositoryUtils.isIdsValid(ids)) {
             return Collections.emptySet();
         }
@@ -53,12 +56,12 @@ public class OracleInboxRepository implements InboxRepository {
         for (UUID id : ids) {
             chunk.add(id);
             if (chunk.size() == OracleRepositoryUtils.MAX_IN_LIST_SIZE) {
-                existsIds.addAll(findExistingIds(chunk));
+                existsIds.addAll(findExistingIds(scope, chunk));
                 chunk = new LinkedHashSet<>();
             }
         }
         if (!chunk.isEmpty()) {
-            existsIds.addAll(findExistingIds(chunk));
+            existsIds.addAll(findExistingIds(scope, chunk));
         }
 
         Set<UUID> nonExistsIds = new HashSet<>(ids);
@@ -69,16 +72,19 @@ public class OracleInboxRepository implements InboxRepository {
         }
 
         String insertSql = """
-            INSERT /*+ IGNORE_ROW_ON_DUPKEY_INDEX(inbox_events (id)) */
-            INTO inbox_events (id)
-            VALUES (?)
+            INSERT /*+ IGNORE_ROW_ON_DUPKEY_INDEX(inbox_events (scope, id)) */
+            INTO inbox_events (scope, id)
+            VALUES (?, ?)
         """;
 
         int [][] batchUpdateResult = jdbcTemplate.batchUpdate(
                 insertSql,
                 nonExistsIds,
                 nonExistsIds.size(),
-                (ps, id) -> ps.setBytes(1, uuidHelper.uuidToBytes(id))
+                (ps, id) -> {
+                    ps.setString(1, scope);
+                    uuidHelper.setToPs(ps, 2, id);
+                }
         );
         int updRowsCount = Arrays.stream(batchUpdateResult)
                 .flatMapToInt(Arrays::stream)
@@ -91,48 +97,40 @@ public class OracleInboxRepository implements InboxRepository {
         return nonExistsIds;
     }
 
-    private List<UUID> findExistingIds(Set<UUID> ids) {
+    private List<UUID> findExistingIds(String scope, Set<UUID> ids) {
         String sql = """
             SELECT id
             FROM inbox_events
-            WHERE id IN (%s)
+            WHERE scope = ? AND id IN (%s)
         """.formatted(RepositoryUtils.generateIdsPlaceholders(ids));
         return jdbcTemplate.query(
                 sql,
-                ps -> uuidHelper.setToPs(ps, 1, ids),
+                ps -> {
+                    ps.setString(1, scope);
+                    uuidHelper.setToPs(ps, 2, ids);
+                },
                 (rs, rowNum) -> mapper.fromBytesToUuid(rs.getBytes("id"))
         );
     }
 
     @Override
     public int deleteBatchOlderThan(Duration age, int batchSize) {
-        String selectSql = """
-            SELECT id
-            FROM inbox_events
-            WHERE consumed_at <= SYSTIMESTAMP - NUMTODSINTERVAL(? / 1000, 'SECOND')
-            ORDER BY consumed_at
-            FETCH FIRST ? ROWS ONLY
-        """;
-
-        Set<UUID> ids = new HashSet<>(
-                jdbcTemplate.query(
-                        selectSql,
-                        ps -> {
-                            ps.setLong(1, age.toMillis());
-                            ps.setInt(2, batchSize);
-                        },
-                        (rs, rowNum) -> mapper.fromBytesToUuid(rs.getBytes("id"))
-                )
-        );
-
-        if (!RepositoryUtils.isIdsValid(ids)) {
-            return 0;
-        }
-
-        String deleteSql = """
+        String sql = """
             DELETE FROM inbox_events
-            WHERE id IN(%s)
-        """.formatted(RepositoryUtils.generateIdsPlaceholders(ids));
-        return jdbcTemplate.update(deleteSql, ps -> uuidHelper.setToPs(ps, 1, ids));
+            WHERE (scope, id) IN (
+                SELECT scope, id
+                FROM inbox_events
+                WHERE consumed_at <= SYSTIMESTAMP - NUMTODSINTERVAL(? / 1000, 'SECOND')
+                ORDER BY consumed_at
+                FETCH FIRST ? ROWS ONLY
+            )
+        """;
+        return jdbcTemplate.update(
+                sql,
+                ps -> {
+                    ps.setLong(1, age.toMillis());
+                    ps.setInt(2, batchSize);
+                }
+        );
     }
 }

@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // times as a scenario needs, on the one database of the cell
 public class SchemaIntegrationVerifier {
 
+    private static final String INBOX_SCOPE = "schema-it-consumer";
     private static final List<String> ONCEBOX_PROPERTIES = List.of(
             "oncebox.thread-pool-size=2",
             "oncebox.outbox.enabled=true",
@@ -54,7 +55,7 @@ public class SchemaIntegrationVerifier {
             // then
             assertApplicationSchema();
             assertOnceboxSchema(mode);
-            assertThat(context.getBean(InboxRepository.class).saveIfAbsent(UUID.randomUUID()))
+            assertThat(context.getBean(InboxRepository.class).saveIfAbsent(INBOX_SCOPE, UUID.randomUUID()))
                     .as("oncebox writes to the table it has just created")
                     .isEqualTo(1);
         }
@@ -65,7 +66,7 @@ public class SchemaIntegrationVerifier {
         UUID id = UUID.randomUUID();
         Map<String, Integer> histories;
         try (ConfigurableApplicationContext context = startWithOncebox(mode)) {
-            context.getBean(InboxRepository.class).saveIfAbsent(id);
+            context.getBean(InboxRepository.class).saveIfAbsent(INBOX_SCOPE, id);
             histories = database.histories();
         }
 
@@ -76,7 +77,7 @@ public class SchemaIntegrationVerifier {
             assertThat(database.histories())
                     .as("a second start applies nothing new")
                     .isEqualTo(histories);
-            assertThat(context.getBean(InboxRepository.class).saveIfAbsent(id))
+            assertThat(context.getBean(InboxRepository.class).saveIfAbsent(INBOX_SCOPE, id))
                     .as("the row written before the restart is still there")
                     .isZero();
         }
@@ -86,7 +87,7 @@ public class SchemaIntegrationVerifier {
         // given
         UUID id = UUID.randomUUID();
         try (ConfigurableApplicationContext context = startWithOncebox(from)) {
-            context.getBean(InboxRepository.class).saveIfAbsent(id);
+            context.getBean(InboxRepository.class).saveIfAbsent(INBOX_SCOPE, id);
         }
 
         // when
@@ -95,7 +96,7 @@ public class SchemaIntegrationVerifier {
             // then
             assertApplicationSchema();
             assertOnceboxSchema(to);
-            assertThat(context.getBean(InboxRepository.class).saveIfAbsent(id))
+            assertThat(context.getBean(InboxRepository.class).saveIfAbsent(INBOX_SCOPE, id))
                     .as("the row written under %s is still there under %s", from, to)
                     .isZero();
         }
@@ -127,16 +128,24 @@ public class SchemaIntegrationVerifier {
             // the application had its own schema before oncebox 2.0.0 created its tables next to it
         }
         database.createRelease200Tables();
-        database.insertInboxRecord(UUID.randomUUID());
+        UUID id = UUID.randomUUID();
+        database.insertRelease200InboxRecord(id);
 
         // when
-        try (ConfigurableApplicationContext ignored = startWithOncebox(mode)) {
+        try (ConfigurableApplicationContext context = startWithOncebox(mode)) {
 
             // then
             assertApplicationSchema();
             assertOnceboxSchema(mode);
             assertThat(database.rowCount("inbox_events"))
                     .as("the row recorded under 2.0.0 is still there")
+                    .isEqualTo(1);
+            InboxRepository inbox = context.getBean(InboxRepository.class);
+            assertThat(inbox.saveIfAbsent("DEFAULT", id))
+                    .as("the id recorded under 2.0.0 is consumed in the scope the migration gave it")
+                    .isZero();
+            assertThat(inbox.saveIfAbsent(INBOX_SCOPE, id))
+                    .as("the id recorded under 2.0.0 is new in another scope")
                     .isEqualTo(1);
         }
     }

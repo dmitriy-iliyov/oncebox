@@ -8,6 +8,8 @@ import java.util.UUID;
 
 class InboxCacheNoopUnitTests {
 
+    private static final String SCOPE = "orders-consumer";
+
     @Test
     @DisplayName("UT isConsumed() on NOOP_CACHE should always return false")
     void isConsumed_onNoopCache_shouldReturnFalse() {
@@ -16,7 +18,7 @@ class InboxCacheNoopUnitTests {
         InboxCache noopCache = InboxCache.NOOP_CACHE;
 
         // when
-        boolean result = noopCache.isConsumed(id);
+        boolean result = noopCache.isConsumed(SCOPE, id);
 
         // then
         Assertions.assertThat(result).isFalse();
@@ -30,7 +32,7 @@ class InboxCacheNoopUnitTests {
         InboxCache noopCache = InboxCache.NOOP_CACHE;
 
         // when + then
-        Assertions.assertThatCode(() -> noopCache.consume(id))
+        Assertions.assertThatCode(() -> noopCache.consume(SCOPE, id))
                 .doesNotThrowAnyException();
     }
 }

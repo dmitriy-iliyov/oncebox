@@ -8,6 +8,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,6 +29,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class NonTransactionalIdempotentConsumerUnitTests {
+
+    private static final String SCOPE = "orders-consumer";
 
     // Enough events that a hash-ordered map would visibly reorder them.
     private static final int BATCH_SIZE = 20;
@@ -64,15 +70,35 @@ class NonTransactionalIdempotentConsumerUnitTests {
                 .hasMessage("inboxManager cannot be null");
     }
 
+    @ParameterizedTest(name = "{0}, {1} scope")
+    @MethodSource("overloadsWithInvalidScopes")
+    @DisplayName("UT consume() when scope is invalid should throw before anything is read, recorded or run")
+    void consume_whenScopeIsInvalid_shouldThrowBeforeAnythingIsReadRecordedOrRun(
+            ConsumeOverload overload,
+            String description,
+            String scope,
+            Class<? extends Exception> expectedType,
+            String expectedMessage
+    ) {
+        // given
+        Runnable userCode = mock(Runnable.class);
+
+        // when / then
+        assertThatThrownBy(() -> overload.consume(tested, scope, userCode))
+                .isInstanceOf(expectedType)
+                .hasMessage(expectedMessage);
+        verifyNoInteractions(inboxManager, userCode);
+    }
+
     @Test
     @DisplayName("UT consume(UUID, Runnable) when event is new should run operation")
     void consumeId_whenEventIsNew_shouldRunOperation() {
         // given
         Runnable operation = mock(Runnable.class);
-        when(inboxManager.tryConsume(ID_1)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(true);
 
         // when
-        tested.consume(ID_1, operation);
+        tested.consume(SCOPE, ID_1, operation);
 
         // then
         verify(operation).run();
@@ -84,10 +110,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeId_whenEventAlreadyConsumed_shouldSkipOperation() {
         // given
         Runnable operation = mock(Runnable.class);
-        when(inboxManager.tryConsume(ID_1)).thenReturn(false);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(false);
 
         // when
-        tested.consume(ID_1, operation);
+        tested.consume(SCOPE, ID_1, operation);
 
         // then
         verifyNoInteractions(operation);
@@ -98,12 +124,12 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeId_whenOperationThrows_shouldRethrowKeepIdRecordedAndReportItLost() {
         // given
         RuntimeException failure = new RuntimeException("smtp is down");
-        when(inboxManager.tryConsume(ID_1)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(true);
 
         // when / then
-        assertThatThrownBy(() -> tested.consume(ID_1, () -> { throw failure; }))
+        assertThatThrownBy(() -> tested.consume(SCOPE, ID_1, () -> { throw failure; }))
                 .isSameAs(failure);
-        verify(inboxManager).tryConsume(ID_1);
+        verify(inboxManager).tryConsume(SCOPE, ID_1);
         verifyNoMoreInteractions(inboxManager);
         assertThat(lossReports()).singleElement().asString().contains(ID_1.toString());
     }
@@ -113,10 +139,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeId_whenOperationThrowsError_shouldRethrowAndReportIdLost() {
         // given
         Error failure = new Error("out of resources");
-        when(inboxManager.tryConsume(ID_1)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(true);
 
         // when / then
-        assertThatThrownBy(() -> tested.consume(ID_1, () -> { throw failure; }))
+        assertThatThrownBy(() -> tested.consume(SCOPE, ID_1, () -> { throw failure; }))
                 .isSameAs(failure);
         assertThat(lossReports()).singleElement().asString().contains(ID_1.toString());
     }
@@ -127,10 +153,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
         // given
         RuntimeException failure = new RuntimeException("db is down");
         Runnable operation = mock(Runnable.class);
-        when(inboxManager.tryConsume(ID_1)).thenThrow(failure);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenThrow(failure);
 
         // when / then
-        assertThatThrownBy(() -> tested.consume(ID_1, operation))
+        assertThatThrownBy(() -> tested.consume(SCOPE, ID_1, operation))
                 .isSameAs(failure);
         verifyNoInteractions(operation);
         assertThat(lossReports()).isEmpty();
@@ -141,10 +167,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeMessage_whenEventIsNew_shouldPassMessageToOperation() {
         // given
         Consumer<String> operation = mock(Consumer.class);
-        when(inboxManager.tryConsume(ID_1)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(true);
 
         // when
-        tested.consume(MESSAGE_1, ID_EXTRACTOR, operation);
+        tested.consume(SCOPE, MESSAGE_1, ID_EXTRACTOR, operation);
 
         // then
         verify(operation).accept(MESSAGE_1);
@@ -155,10 +181,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeMessage_whenEventAlreadyConsumed_shouldSkipOperation() {
         // given
         Consumer<String> operation = mock(Consumer.class);
-        when(inboxManager.tryConsume(ID_1)).thenReturn(false);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(false);
 
         // when
-        tested.consume(MESSAGE_1, ID_EXTRACTOR, operation);
+        tested.consume(SCOPE, MESSAGE_1, ID_EXTRACTOR, operation);
 
         // then
         verifyNoInteractions(operation);
@@ -169,12 +195,12 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeMessage_whenOperationThrows_shouldRethrowAndReportIdLost() {
         // given
         RuntimeException failure = new RuntimeException("smtp is down");
-        when(inboxManager.tryConsume(ID_1)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, ID_1)).thenReturn(true);
 
         // when / then
-        assertThatThrownBy(() -> tested.consume(MESSAGE_1, ID_EXTRACTOR, m -> { throw failure; }))
+        assertThatThrownBy(() -> tested.consume(SCOPE, MESSAGE_1, ID_EXTRACTOR, m -> { throw failure; }))
                 .isSameAs(failure);
-        verify(inboxManager).tryConsume(ID_1);
+        verify(inboxManager).tryConsume(SCOPE, ID_1);
         verifyNoMoreInteractions(inboxManager);
         assertThat(lossReports()).singleElement().asString().contains(ID_1.toString());
     }
@@ -184,10 +210,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeIds_whenSomeAlreadyConsumed_shouldRunOperationWithNewIdsOnly() {
         // given
         Consumer<Set<UUID>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
 
         // when
-        tested.consume(Set.of(ID_1, ID_2), operation);
+        tested.consume(SCOPE, Set.of(ID_1, ID_2), operation);
 
         // then
         ArgumentCaptor<Set<UUID>> passed = ArgumentCaptor.forClass(Set.class);
@@ -200,10 +226,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeIds_whenAllAlreadyConsumed_shouldSkipOperation() {
         // given
         Consumer<Set<UUID>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(ID_1))).thenReturn(Set.of(ID_1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(ID_1))).thenReturn(Set.of(ID_1));
 
         // when
-        tested.consume(Set.of(ID_1), operation);
+        tested.consume(SCOPE, Set.of(ID_1), operation);
 
         // then
         verifyNoInteractions(operation);
@@ -214,10 +240,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeIds_whenOperationThrows_shouldReportOnlyIdsRecordedByThisCall() {
         // given
         RuntimeException failure = new RuntimeException("smtp is down");
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
 
         // when / then
-        assertThatThrownBy(() -> tested.consume(Set.of(ID_1, ID_2), ids -> { throw failure; }))
+        assertThatThrownBy(() -> tested.consume(SCOPE, Set.of(ID_1, ID_2), ids -> { throw failure; }))
                 .isSameAs(failure);
         assertThat(lossReports()).singleElement().asString()
                 .contains(ID_2.toString())
@@ -229,10 +255,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeMessages_whenSomeAlreadyConsumed_shouldRunOperationWithNewMessagesOnly() {
         // given
         Consumer<List<String>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
 
         // when
-        tested.consume(List.of(MESSAGE_1, MESSAGE_2), ID_EXTRACTOR, operation);
+        tested.consume(SCOPE, List.of(MESSAGE_1, MESSAGE_2), ID_EXTRACTOR, operation);
 
         // then
         verify(operation).accept(List.of(MESSAGE_2));
@@ -243,10 +269,15 @@ class NonTransactionalIdempotentConsumerUnitTests {
     void consumeMessages_whenOperationThrows_shouldReportOnlyIdsRecordedByThisCall() {
         // given
         RuntimeException failure = new RuntimeException("smtp is down");
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(ID_1, ID_2))).thenReturn(Set.of(ID_1));
 
         // when / then
-        assertThatThrownBy(() -> tested.consume(List.of(MESSAGE_1, MESSAGE_2), ID_EXTRACTOR, m -> { throw failure; }))
+        assertThatThrownBy(() -> tested.consume(
+                SCOPE,
+                List.of(MESSAGE_1, MESSAGE_2),
+                ID_EXTRACTOR,
+                m -> { throw failure; }
+        ))
                 .isSameAs(failure);
         assertThat(lossReports()).singleElement().asString()
                 .contains(ID_2.toString())
@@ -270,10 +301,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
         // given
         List<OrderedMessage> batch = orderedBatch(BATCH_SIZE);
         Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(Set.of());
+        when(inboxManager.tryConsumeAndGetDuplicates(eq(SCOPE), anySet())).thenReturn(Set.of());
 
         // when
-        tested.consume(batch, OrderedMessage::id, operation);
+        tested.consume(SCOPE, batch, OrderedMessage::id, operation);
 
         // then
         verify(operation).accept(batch);
@@ -286,10 +317,10 @@ class NonTransactionalIdempotentConsumerUnitTests {
         List<OrderedMessage> batch = orderedBatch(BATCH_SIZE);
         Set<UUID> consumed = Set.of(batch.get(0).id(), batch.get(7).id(), batch.get(BATCH_SIZE - 1).id());
         Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(consumed);
+        when(inboxManager.tryConsumeAndGetDuplicates(eq(SCOPE), anySet())).thenReturn(consumed);
 
         // when
-        tested.consume(batch, OrderedMessage::id, operation);
+        tested.consume(SCOPE, batch, OrderedMessage::id, operation);
 
         // then
         verify(operation).accept(batch.stream().filter(m -> !consumed.contains(m.id())).toList());
@@ -304,13 +335,24 @@ class NonTransactionalIdempotentConsumerUnitTests {
         List<OrderedMessage> batch = new ArrayList<>(distinct);
         batch.add(10, redelivered);
         Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(Set.of());
+        when(inboxManager.tryConsumeAndGetDuplicates(eq(SCOPE), anySet())).thenReturn(Set.of());
 
         // when
-        tested.consume(batch, OrderedMessage::id, operation);
+        tested.consume(SCOPE, batch, OrderedMessage::id, operation);
 
         // then
         verify(operation).accept(distinct);
+    }
+
+    private static Stream<Arguments> overloadsWithInvalidScopes() {
+        String blank = "scope cannot be empty or blank";
+        String tooLong = "scope cannot be longer than 255 characters";
+        return Arrays.stream(ConsumeOverload.values()).flatMap(overload -> Stream.of(
+                Arguments.of(overload, "null", null, NullPointerException.class, "scope cannot be null"),
+                Arguments.of(overload, "empty", "", IllegalArgumentException.class, blank),
+                Arguments.of(overload, "blank", " ", IllegalArgumentException.class, blank),
+                Arguments.of(overload, "over-long", "s".repeat(256), IllegalArgumentException.class, tooLong)
+        ));
     }
 
     private static List<OrderedMessage> orderedBatch(int size) {

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 // the real MySQL scripts migrated by Dev
 class MySqlDevOnceboxSchemaIntegrationTests {
@@ -75,9 +77,16 @@ class MySqlDevOnceboxSchemaIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add aggregate_key and keep the rows")
-    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows() {
-        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows();
+    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add the new columns and keep the rows")
+    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows() {
+        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows();
+    }
+
+    @ParameterizedTest(name = "after {0} statements")
+    @ValueSource(ints = {1})
+    @DisplayName("IT migrate() when the previous run stopped midway through V2 of the inbox should finish and keep the rows")
+    void migrate_whenPreviousRunStoppedMidway_shouldFinishAndKeepTheRows(int appliedStatements) {
+        verifier.migrate_whenPreviousRunStoppedMidway_shouldFinishAndKeepTheRows(appliedStatements);
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.dmitriyiliyov.oncebox.tests.integration.consume.rabbit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.ConsumerVariant;
+import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.InboxRow;
 import io.github.dmitriyiliyov.oncebox.tests.integration.domain.BusinessEvent;
 import io.github.dmitriyiliyov.oncebox.tests.integration.utils.IdExtractor;
 import org.awaitility.Awaitility;
@@ -55,7 +56,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(RabbitConsumerBusinessService.SCOPE, eventId));
     }
 
     public void consumeId_shouldSaveToBusinessAndInboxTables() {
@@ -67,7 +68,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(RabbitConsumerBusinessService.SCOPE, eventId));
     }
 
     public void consume_shouldBeIdempotent_whenSameMessageReceivedTwice() {
@@ -81,7 +82,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(RabbitConsumerBusinessService.SCOPE, eventId));
     }
 
     public void consumeId_shouldBeIdempotent_whenSameMessageReceivedTwice() {
@@ -95,7 +96,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(RabbitConsumerBusinessService.SCOPE, eventId));
     }
 
     public void consume_shouldSaveAllSingleMessages(int count) {
@@ -110,8 +111,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, eventIds));
     }
 
     public void consumeId_shouldSaveAllSingleMessages(int count) {
@@ -126,8 +127,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, eventIds));
     }
 
     public void consume_shouldSaveBatchToBusinessAndInboxTables(int batchSize) {
@@ -140,8 +141,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, eventIds));
     }
 
     public void consumeId_shouldSaveBatchToBusinessAndInboxTables(int batchSize) {
@@ -154,8 +155,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, eventIds));
     }
 
     public void consume_shouldBeIdempotent_whenSameBatchReceivedTwice(int batchSize) {
@@ -170,8 +171,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, eventIds));
     }
 
     public void consumeId_shouldBeIdempotent_whenSameBatchReceivedTwice(int batchSize) {
@@ -186,8 +187,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, eventIds));
     }
 
     public void consume_shouldProcessOnlyNewMessages_whenBatchContainsDuplicates() {
@@ -214,8 +215,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         List<UUID> allEventIds = new ArrayList<>(firstEventIds);
         allEventIds.addAll(newEventIds);
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(allEventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, allEventIds));
     }
 
     public void consumeId_shouldProcessOnlyNewMessages_whenBatchContainsDuplicates() {
@@ -242,8 +243,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         List<UUID> allEventIds = new ArrayList<>(firstEventIds);
         allEventIds.addAll(newEventIds);
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(allEventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerBusinessService.SCOPE, allEventIds));
     }
 
     public void consume_shouldRollbackBothTables_whenBusinessOperationFails() {
@@ -259,7 +260,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consumeId_shouldRollbackBothTables_whenBusinessOperationFails() {
@@ -275,7 +276,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consume_shouldRollbackBothTables_whenBatchOperationFails(int batchSize) {
@@ -291,7 +292,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consumeId_shouldRollbackBothTables_whenBatchOperationFails(int batchSize) {
@@ -307,7 +308,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consume_shouldBeRetryable_afterTransactionRollback() {
@@ -322,7 +323,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         try {
             Thread.sleep(2000);
@@ -339,7 +340,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(RabbitConsumerFaultyBusinessService.SCOPE, eventId));
     }
 
     public void consumeId_shouldBeRetryable_afterTransactionRollback() {
@@ -354,7 +355,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         try {
             Thread.sleep(2000);
@@ -371,7 +372,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(RabbitConsumerFaultyBusinessService.SCOPE, eventId));
     }
 
     public void consume_shouldBeBatchRetryable_afterTransactionRollback(int batchSize) {
@@ -386,7 +387,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         try {
             Thread.sleep(2000);
@@ -404,8 +405,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerFaultyBusinessService.SCOPE, eventIds));
     }
 
     public void consumeId_shouldBeBatchRetryable_afterTransactionRollback(int batchSize) {
@@ -420,7 +421,7 @@ public class RabbitConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         try {
             Thread.sleep(2000);
@@ -438,8 +439,8 @@ public class RabbitConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(RabbitConsumerFaultyBusinessService.SCOPE, eventIds));
     }
 
     private void sendSingle(UUID eventId, UUID verifyId) {
@@ -533,11 +534,8 @@ public class RabbitConsumerIntegrationVerifier {
         );
     }
 
-    private List<UUID> selectConsumedEventIds() {
-        return jdbcTemplate.query(
-                "SELECT id FROM inbox_events",
-                (rs, n) -> idExtractor.extract("id", rs)
-        );
+    private List<InboxRow> selectInboxRows() {
+        return InboxRow.selectAll(jdbcTemplate, idExtractor);
     }
 
     private static List<UUID> generateIds(int count) {

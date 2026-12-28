@@ -164,16 +164,24 @@ public abstract class AbstractTestOutboxRepository implements TestOutboxReposito
     }
 
     @Override
-    public boolean isConsumed(UUID eventId) {
+    public boolean isConsumed(String scope, UUID eventId) {
         return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM inbox_events WHERE id = ?", Integer.class, idParam(eventId)
+                "SELECT COUNT(*) FROM inbox_events WHERE scope = ? AND id = ?", Integer.class, scope, idParam(eventId)
         ) > 0;
     }
 
     @Override
-    public void shiftConsumedEventTimestamp(UUID eventId, Duration shift) {
-        String sql = "UPDATE inbox_events SET consumed_at = " + minusSeconds("consumed_at") + " WHERE id = ?";
-        jdbcTemplate.update(sql, shift.toSeconds(), idParam(eventId));
+    public List<String> findConsumedScopes(UUID eventId) {
+        return jdbcTemplate.queryForList(
+                "SELECT scope FROM inbox_events WHERE id = ?", String.class, idParam(eventId)
+        );
+    }
+
+    @Override
+    public void shiftConsumedEventTimestamp(String scope, UUID eventId, Duration shift) {
+        String sql = "UPDATE inbox_events SET consumed_at = " + minusSeconds("consumed_at")
+                + " WHERE scope = ? AND id = ?";
+        jdbcTemplate.update(sql, shift.toSeconds(), scope, idParam(eventId));
     }
 
     @Override

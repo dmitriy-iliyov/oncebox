@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
  */
 public class RabbitAtMostOnceBusinessService {
 
+    public static final String SCOPE = "test-outbox-at-most-once-consumer";
     public static final String SINGLE_QUEUE = "test.outbox.single.at-most-once";
     public static final String BATCH_QUEUE = "test.outbox.batch.at-most-once";
     public static final String SINGLE_ID_QUEUE = "test.outbox.single.id.at-most-once";
@@ -55,6 +56,7 @@ public class RabbitAtMostOnceBusinessService {
 
     public void listenSingleMessage(Message<BusinessEvent> message) {
         idempotentConsumer.consume(
+                SCOPE,
                 message,
                 OnceboxHeadersUtils::extractId,
                 msg -> {
@@ -67,6 +69,7 @@ public class RabbitAtMostOnceBusinessService {
 
     public void listenBatchMessages(List<Message<BusinessEvent>> messages) {
         idempotentConsumer.consume(
+                SCOPE,
                 messages,
                 OnceboxHeadersUtils::extractId,
                 deduped -> {
@@ -80,6 +83,7 @@ public class RabbitAtMostOnceBusinessService {
     public void listenSingleId(Message<BusinessEvent> message) {
         UUID eventId = OnceboxHeadersUtils.extractId(message);
         idempotentConsumer.consume(
+                SCOPE,
                 eventId,
                 () -> {
                     runs.record(Set.of(eventId));
@@ -95,6 +99,7 @@ public class RabbitAtMostOnceBusinessService {
                 .collect(Collectors.toSet());
 
         idempotentConsumer.consume(
+                SCOPE,
                 allIds,
                 newIds -> {
                     runs.record(newIds);

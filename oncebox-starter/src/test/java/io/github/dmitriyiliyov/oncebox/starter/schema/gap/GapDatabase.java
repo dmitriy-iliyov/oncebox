@@ -79,7 +79,10 @@ final class GapDatabase {
             String catalog = connection.getCatalog();
             String schema = connection.getSchema();
             List<String> shape = new ArrayList<>();
-            shape.addAll(columns(metaData, catalog, schema, actual));
+            Map<String, String> collations = GapDialect.MYSQL == dialect
+                    ? mySqlCollations(connection, catalog, actual)
+                    : Map.of();
+            shape.addAll(columns(metaData, catalog, schema, actual, collations));
             shape.add(primaryKey(metaData, catalog, schema, actual));
             shape.addAll(switch (dialect) {
                 case POSTGRESQL -> postgreSqlIndexes(connection, schema, actual);
@@ -112,24 +115,49 @@ final class GapDatabase {
 
     // by column name, not by position: PostgreSQL and Oracle add a column only at the end of a table, so a column a
     // later script adds stands elsewhere than in a table created whole, and the repositories address columns by name
-    private static Collection<String> columns(DatabaseMetaData metaData, String catalog, String schema, String table)
-            throws SQLException {
+    private static Collection<String> columns(DatabaseMetaData metaData,
+                                              String catalog,
+                                              String schema,
+                                              String table,
+                                              Map<String, String> collations) throws SQLException {
         Map<String, String> columns = new TreeMap<>();
         try (ResultSet rs = metaData.getColumns(catalog, schema, table, "%")) {
             while (rs.next()) {
                 // Oracle hands COLUMN_DEF out as a LONG stream, readable once
                 String columnDefault = rs.getString("COLUMN_DEF");
                 String name = rs.getString("COLUMN_NAME").toLowerCase(Locale.ROOT);
+                String collation = collations.get(name);
                 columns.put(name, "column %s %s(%s) nullable=%s default=%s".formatted(
                         name,
                         rs.getString("TYPE_NAME"),
                         rs.getString("COLUMN_SIZE"),
                         rs.getString("IS_NULLABLE"),
                         columnDefault == null ? null : columnDefault.trim()
-                ));
+                ) + (collation == null ? "" : " collation=" + collation));
             }
         }
         return columns.values();
+    }
+
+    // the driver does not report the collation; a column that is not a text one has none and is left out
+    private static Map<String, String> mySqlCollations(Connection connection, String catalog, String table)
+            throws SQLException {
+        String sql = """
+                SELECT column_name, collation_name
+                FROM information_schema.columns
+                WHERE table_schema = ? AND table_name = ? AND collation_name IS NOT NULL
+                """;
+        Map<String, String> collations = new HashMap<>();
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, catalog);
+            ps.setString(2, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    collations.put(rs.getString(1).toLowerCase(Locale.ROOT), rs.getString(2));
+                }
+            }
+        }
+        return collations;
     }
 
     private static String primaryKey(DatabaseMetaData metaData, String catalog, String schema, String table)

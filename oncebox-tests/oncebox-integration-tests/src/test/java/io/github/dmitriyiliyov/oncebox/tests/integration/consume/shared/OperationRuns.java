@@ -24,6 +24,10 @@ public class OperationRuns {
                 .collect(Collectors.toMap(id -> id, runs::get));
     }
 
+    public Map<UUID, Integer> all() {
+        return Map.copyOf(runs);
+    }
+
     public void clear() {
         runs.clear();
     }

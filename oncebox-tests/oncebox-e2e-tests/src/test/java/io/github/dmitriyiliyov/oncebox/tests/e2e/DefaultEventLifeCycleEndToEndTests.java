@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+import static io.github.dmitriyiliyov.oncebox.tests.e2e.consume.ConsumerScopes.DEFAULT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -36,7 +37,7 @@ class DefaultEventLifeCycleEndToEndTests extends BaseEndToEndTests {
         });
 
         UUID eventId = outboxRepository.findEventIds().getFirst();
-        assertThat(outboxRepository.isConsumed(eventId)).isTrue();
+        assertThat(outboxRepository.isConsumed(DEFAULT, eventId)).isTrue();
     }
 
     @Test
@@ -88,12 +89,20 @@ class DefaultEventLifeCycleEndToEndTests extends BaseEndToEndTests {
 
         UUID eventId = outboxRepository.findEventIds().getFirst();
         rawEventResender.resend(
-                eventId, E2eEvents.DEFAULT_EVENT, BusinessEvent.class.getName(), objectMapper.writeValueAsString(event)
+                E2eEvents.TOPIC,
+                eventId,
+                E2eEvents.DEFAULT_EVENT,
+                BusinessEvent.class.getName(),
+                objectMapper.writeValueAsString(event)
         );
 
-        awaitAtMost(Duration.ofSeconds(10)).during(Duration.ofSeconds(5)).untilAsserted(() ->
-                assertThat(outboxRepository.countConsumedBusiness(event.verifyId())).isEqualTo(1)
+        awaitState().untilAsserted(() ->
+                assertThat(operation.deliveries(DEFAULT, event.verifyId())).isEqualTo(2)
         );
+        awaitAtMost(Duration.ofSeconds(10)).during(Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertThat(operation.deliveries(DEFAULT, event.verifyId())).isEqualTo(2);
+            assertThat(outboxRepository.countConsumedBusiness(event.verifyId())).isEqualTo(1);
+        });
     }
 
     @Test
@@ -167,13 +176,13 @@ class DefaultEventLifeCycleEndToEndTests extends BaseEndToEndTests {
         );
         UUID eventId = outboxRepository.findEventIds().getFirst();
         awaitState().untilAsserted(() ->
-                assertThat(outboxRepository.isConsumed(eventId)).isTrue()
+                assertThat(outboxRepository.isConsumed(DEFAULT, eventId)).isTrue()
         );
 
-        outboxRepository.shiftConsumedEventTimestamp(eventId, Duration.ofHours(1));
+        outboxRepository.shiftConsumedEventTimestamp(DEFAULT, eventId, Duration.ofHours(1));
 
         awaitState().untilAsserted(() ->
-                assertThat(outboxRepository.isConsumed(eventId)).isFalse()
+                assertThat(outboxRepository.isConsumed(DEFAULT, eventId)).isFalse()
         );
     }
 }

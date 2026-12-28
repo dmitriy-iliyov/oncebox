@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,6 +24,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TransactionalIdempotentConsumerUnitTests {
+
+    private static final String SCOPE = "orders-consumer";
 
     // Enough events that a hash-ordered map would visibly reorder them.
     private static final int BATCH_SIZE = 20;
@@ -68,12 +72,12 @@ class TransactionalIdempotentConsumerUnitTests {
     void consumeRunnable_whenEventNotConsumed_shouldExecute() {
         UUID eventId = UUID.randomUUID();
         Runnable operation = mock(Runnable.class);
-        when(inboxManager.tryConsume(eventId)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, eventId)).thenReturn(true);
         mockTransactionTemplateExecute();
 
-        consumer.consume(eventId, operation);
+        consumer.consume(SCOPE, eventId, operation);
 
-        verify(inboxManager).tryConsume(eventId);
+        verify(inboxManager).tryConsume(SCOPE, eventId);
         verify(operation).run();
     }
 
@@ -82,22 +86,36 @@ class TransactionalIdempotentConsumerUnitTests {
     void consumeRunnable_whenEventAlreadyConsumed_shouldNotExecute() {
         UUID eventId = UUID.randomUUID();
         Runnable operation = mock(Runnable.class);
-        when(inboxManager.tryConsume(eventId)).thenReturn(false);
+        when(inboxManager.tryConsume(SCOPE, eventId)).thenReturn(false);
         mockTransactionTemplateExecute();
 
-        consumer.consume(eventId, operation);
+        consumer.consume(SCOPE, eventId, operation);
 
         verify(operation, never()).run();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(ConsumeOverload.class)
+    @DisplayName("UT consume() when scope is blank should throw before anything is read, recorded or run")
+    void consume_whenScopeIsBlank_shouldThrowBeforeAnythingIsReadRecordedOrRun(ConsumeOverload overload) {
+        // given
+        Runnable userCode = mock(Runnable.class);
+
+        // when / then
+        assertThatThrownBy(() -> overload.consume(consumer, " ", userCode))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("scope cannot be empty or blank");
+        verifyNoInteractions(transactionTemplate, inboxManager, userCode);
     }
 
     @Test
     @DisplayName("consume(UUID, Runnable): should throw NullPointerException when eventId or operation is null")
     void consumeRunnable_nullArguments_shouldThrowException() {
-        assertThatThrownBy(() -> consumer.consume(null, mock(Runnable.class)))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, null, mock(Runnable.class)))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("eventId cannot be null");
 
-        assertThatThrownBy(() -> consumer.consume(UUID.randomUUID(), null))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, UUID.randomUUID(), null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("operation cannot be null");
     }
@@ -109,7 +127,7 @@ class TransactionalIdempotentConsumerUnitTests {
         RuntimeException ex = new RuntimeException("DB Error");
         doThrow(ex).when(transactionTemplate).executeWithoutResult(any());
 
-        assertThatThrownBy(() -> consumer.consume(eventId, mock(Runnable.class)))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, eventId, mock(Runnable.class)))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("DB Error");
     }
@@ -123,10 +141,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Consumer<String> operation = mock(Consumer.class);
 
         when(extractor.extract(message)).thenReturn(eventId);
-        when(inboxManager.tryConsume(eventId)).thenReturn(true);
+        when(inboxManager.tryConsume(SCOPE, eventId)).thenReturn(true);
         mockTransactionTemplateExecute();
 
-        consumer.consume(message, extractor, operation);
+        consumer.consume(SCOPE, message, extractor, operation);
 
         verify(operation).accept(message);
     }
@@ -140,10 +158,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Consumer<String> operation = mock(Consumer.class);
 
         when(extractor.extract(message)).thenReturn(eventId);
-        when(inboxManager.tryConsume(eventId)).thenReturn(false);
+        when(inboxManager.tryConsume(SCOPE, eventId)).thenReturn(false);
         mockTransactionTemplateExecute();
 
-        consumer.consume(message, extractor, operation);
+        consumer.consume(SCOPE, message, extractor, operation);
 
         verify(operation, never()).accept(any());
     }
@@ -155,17 +173,17 @@ class TransactionalIdempotentConsumerUnitTests {
         EventIdExtractor<String> extractor = mock(EventIdExtractor.class);
         Consumer<String> operation = mock(Consumer.class);
 
-        assertThatThrownBy(() -> consumer.consume(null, extractor, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, null, extractor, operation))
                 .isInstanceOf(NullPointerException.class).hasMessage("message cannot be null");
 
-        assertThatThrownBy(() -> consumer.consume(message, null, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, message, null, operation))
                 .isInstanceOf(NullPointerException.class).hasMessage("idExtractor cannot be null");
 
-        assertThatThrownBy(() -> consumer.consume(message, extractor, null))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, message, extractor, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("operation cannot be null");
 
         when(extractor.extract(message)).thenReturn(null);
-        assertThatThrownBy(() -> consumer.consume(message, extractor, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, message, extractor, operation))
                 .isInstanceOf(NullPointerException.class).hasMessage("eventId cannot be null");
     }
 
@@ -181,7 +199,7 @@ class TransactionalIdempotentConsumerUnitTests {
         RuntimeException ex = new RuntimeException("DB Error");
         doThrow(ex).when(transactionTemplate).executeWithoutResult(any());
 
-        assertThatThrownBy(() -> consumer.consume(message, extractor, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, message, extractor, operation))
                 .isInstanceOf(RuntimeException.class)
                 .hasMessage("DB Error");
     }
@@ -191,8 +209,8 @@ class TransactionalIdempotentConsumerUnitTests {
     void consumeSet_nullOrEmpty_shouldReturnEarly() {
         Consumer<Set<UUID>> operation = mock(Consumer.class);
 
-        consumer.consume((Set<UUID>) null, operation);
-        consumer.consume(Collections.emptySet(), operation);
+        consumer.consume(SCOPE, (Set<UUID>) null, operation);
+        consumer.consume(SCOPE, Collections.emptySet(), operation);
 
         verify(transactionTemplate, never()).executeWithoutResult(any());
         verify(operation, never()).accept(any());
@@ -201,7 +219,7 @@ class TransactionalIdempotentConsumerUnitTests {
     @Test
     @DisplayName("consume(Set, Consumer): should throw NullPointerException if operation is null")
     void consumeSet_nullOperation_shouldThrowException() {
-        assertThatThrownBy(() -> consumer.consume(Set.of(UUID.randomUUID()), null))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, Set.of(UUID.randomUUID()), null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("operation cannot be null");
     }
@@ -212,10 +230,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
         Consumer<Set<UUID>> operation = mock(Consumer.class);
 
-        when(inboxManager.tryConsumeAndGetDuplicates(ids)).thenReturn(Collections.emptySet());
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(Collections.emptySet());
         mockTransactionTemplateExecute();
 
-        consumer.consume(ids, operation);
+        consumer.consume(SCOPE, ids, operation);
 
         verify(operation).accept(ids);
     }
@@ -228,10 +246,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Set<UUID> ids = Set.of(id1, id2);
         Consumer<Set<UUID>> operation = mock(Consumer.class);
 
-        when(inboxManager.tryConsumeAndGetDuplicates(ids)).thenReturn(Set.of(id1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(Set.of(id1));
         mockTransactionTemplateExecute();
 
-        consumer.consume(ids, operation);
+        consumer.consume(SCOPE, ids, operation);
 
         ArgumentCaptor<Set<UUID>> captor = ArgumentCaptor.forClass(Set.class);
         verify(operation).accept(captor.capture());
@@ -245,10 +263,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Set<UUID> ids = Set.of(id1);
         Consumer<Set<UUID>> operation = mock(Consumer.class);
 
-        when(inboxManager.tryConsumeAndGetDuplicates(ids)).thenReturn(Set.of(id1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, ids)).thenReturn(Set.of(id1));
         mockTransactionTemplateExecute();
 
-        consumer.consume(ids, operation);
+        consumer.consume(SCOPE, ids, operation);
 
         verify(operation, never()).accept(any());
     }
@@ -262,7 +280,7 @@ class TransactionalIdempotentConsumerUnitTests {
         RuntimeException ex = new RuntimeException("DB Error");
         doThrow(ex).when(transactionTemplate).executeWithoutResult(any());
 
-        assertThatThrownBy(() -> consumer.consume(ids, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, ids, operation))
                 .isInstanceOf(RuntimeException.class);
     }
 
@@ -272,8 +290,8 @@ class TransactionalIdempotentConsumerUnitTests {
         EventIdExtractor<String> extractor = mock(EventIdExtractor.class);
         Consumer<List<String>> operation = mock(Consumer.class);
 
-        consumer.consume((List<String>) null, extractor, operation);
-        consumer.consume(Collections.emptyList(), extractor, operation);
+        consumer.consume(SCOPE, (List<String>) null, extractor, operation);
+        consumer.consume(SCOPE, Collections.emptyList(), extractor, operation);
 
         verify(transactionTemplate, never()).executeWithoutResult(any());
     }
@@ -286,10 +304,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Consumer<List<String>> operation = mock(Consumer.class);
 
         EventIdExtractor<String> nullExtractor = null;
-        assertThatThrownBy(() -> consumer.consume(messages, nullExtractor, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, messages, nullExtractor, operation))
                 .isInstanceOf(NullPointerException.class).hasMessage("idExtractor cannot be null");
 
-        assertThatThrownBy(() -> consumer.consume(messages, extractor, null))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, messages, extractor, null))
                 .isInstanceOf(NullPointerException.class).hasMessage("operation cannot be null");
     }
 
@@ -307,10 +325,10 @@ class TransactionalIdempotentConsumerUnitTests {
         when(extractor.extract(msg1)).thenReturn(sharedId);
         when(extractor.extract(msg2)).thenReturn(sharedId);
 
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(sharedId))).thenReturn(Collections.emptySet());
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(sharedId))).thenReturn(Collections.emptySet());
         mockTransactionTemplateExecute();
 
-        consumer.consume(messages, extractor, operation);
+        consumer.consume(SCOPE, messages, extractor, operation);
 
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);
         verify(operation).accept(captor.capture());
@@ -331,10 +349,10 @@ class TransactionalIdempotentConsumerUnitTests {
         when(extractor.extract("msg1")).thenReturn(id1);
         when(extractor.extract("msg2")).thenReturn(id2);
 
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(id1, id2))).thenReturn(Set.of(id1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(id1, id2))).thenReturn(Set.of(id1));
         mockTransactionTemplateExecute();
 
-        consumer.consume(messages, extractor, operation);
+        consumer.consume(SCOPE, messages, extractor, operation);
 
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);
         verify(operation).accept(captor.capture());
@@ -351,10 +369,10 @@ class TransactionalIdempotentConsumerUnitTests {
         Consumer<List<String>> operation = mock(Consumer.class);
 
         when(extractor.extract("msg1")).thenReturn(id1);
-        when(inboxManager.tryConsumeAndGetDuplicates(Set.of(id1))).thenReturn(Set.of(id1));
+        when(inboxManager.tryConsumeAndGetDuplicates(SCOPE, Set.of(id1))).thenReturn(Set.of(id1));
         mockTransactionTemplateExecute();
 
-        consumer.consume(messages, extractor, operation);
+        consumer.consume(SCOPE, messages, extractor, operation);
 
         verify(operation, never()).accept(any());
     }
@@ -373,7 +391,7 @@ class TransactionalIdempotentConsumerUnitTests {
         RuntimeException ex = new RuntimeException("DB Error");
         doThrow(ex).when(transactionTemplate).executeWithoutResult(any());
 
-        assertThatThrownBy(() -> consumer.consume(messages, extractor, operation))
+        assertThatThrownBy(() -> consumer.consume(SCOPE, messages, extractor, operation))
                 .isInstanceOf(RuntimeException.class);
     }
 
@@ -383,11 +401,11 @@ class TransactionalIdempotentConsumerUnitTests {
         // given
         List<OrderedMessage> batch = orderedBatch(BATCH_SIZE);
         Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(Set.of());
+        when(inboxManager.tryConsumeAndGetDuplicates(eq(SCOPE), anySet())).thenReturn(Set.of());
         mockTransactionTemplateExecute();
 
         // when
-        consumer.consume(batch, OrderedMessage::id, operation);
+        consumer.consume(SCOPE, batch, OrderedMessage::id, operation);
 
         // then
         verify(operation).accept(batch);
@@ -400,11 +418,11 @@ class TransactionalIdempotentConsumerUnitTests {
         List<OrderedMessage> batch = orderedBatch(BATCH_SIZE);
         Set<UUID> consumed = Set.of(batch.get(0).id(), batch.get(7).id(), batch.get(BATCH_SIZE - 1).id());
         Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(consumed);
+        when(inboxManager.tryConsumeAndGetDuplicates(eq(SCOPE), anySet())).thenReturn(consumed);
         mockTransactionTemplateExecute();
 
         // when
-        consumer.consume(batch, OrderedMessage::id, operation);
+        consumer.consume(SCOPE, batch, OrderedMessage::id, operation);
 
         // then
         verify(operation).accept(batch.stream().filter(m -> !consumed.contains(m.id())).toList());
@@ -419,11 +437,11 @@ class TransactionalIdempotentConsumerUnitTests {
         List<OrderedMessage> batch = new ArrayList<>(distinct);
         batch.add(10, redelivered);
         Consumer<List<OrderedMessage>> operation = mock(Consumer.class);
-        when(inboxManager.tryConsumeAndGetDuplicates(anySet())).thenReturn(Set.of());
+        when(inboxManager.tryConsumeAndGetDuplicates(eq(SCOPE), anySet())).thenReturn(Set.of());
         mockTransactionTemplateExecute();
 
         // when
-        consumer.consume(batch, OrderedMessage::id, operation);
+        consumer.consume(SCOPE, batch, OrderedMessage::id, operation);
 
         // then
         verify(operation).accept(distinct);

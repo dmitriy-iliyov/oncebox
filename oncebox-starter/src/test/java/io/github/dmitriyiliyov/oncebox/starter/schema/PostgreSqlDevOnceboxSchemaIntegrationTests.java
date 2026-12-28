@@ -5,6 +5,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 // the real PostgreSQL scripts migrated by Dev
 class PostgreSqlDevOnceboxSchemaIntegrationTests {
@@ -75,9 +77,16 @@ class PostgreSqlDevOnceboxSchemaIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add aggregate_key and keep the rows")
-    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows() {
-        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows();
+    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add the new columns and keep the rows")
+    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows() {
+        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows();
+    }
+
+    @ParameterizedTest(name = "after {0} statements")
+    @ValueSource(ints = {1, 2, 3})
+    @DisplayName("IT migrate() when the previous run stopped midway through V2 of the inbox should finish and keep the rows")
+    void migrate_whenPreviousRunStoppedMidway_shouldFinishAndKeepTheRows(int appliedStatements) {
+        verifier.migrate_whenPreviousRunStoppedMidway_shouldFinishAndKeepTheRows(appliedStatements);
     }
 
     @Test
@@ -90,5 +99,17 @@ class PostgreSqlDevOnceboxSchemaIntegrationTests {
     @DisplayName("IT save() when the aggregate key is 255 multi-byte characters should read it back whole")
     void save_whenAggregateKeyIs255MultiByteCharacters_shouldReadItBackWhole() {
         verifier.save_whenAggregateKeyIs255MultiByteCharacters_shouldReadItBackWhole();
+    }
+
+    @Test
+    @DisplayName("IT migrate() when the inbox key has another name should replace it and keep the rows")
+    void migrate_whenInboxKeyHasAnotherName_shouldReplaceItAndKeepTheRows() {
+        verifier.migrate_whenInboxKeyHasAnotherName_shouldReplaceItAndKeepTheRows();
+    }
+
+    @Test
+    @DisplayName("IT migrate() when run twice should not rebuild the inbox key")
+    void migrate_whenRunTwice_shouldNotRebuildInboxKey() {
+        verifier.migrate_whenRunTwice_shouldNotRebuildInboxKey();
     }
 }

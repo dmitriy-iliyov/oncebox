@@ -23,12 +23,6 @@ public final class OnceboxOracleBatchSizeChecker {
         String message = """
                 '%s' must not be greater than 1000 on Oracle: a batch is passed to the database as a single IN list, \
                 and Oracle rejects an IN list of more than 1000 expressions (ORA-01795)""";
-        if (properties.getInbox().isEnabled()
-                && properties.getInbox().getCleanUp().isEnabled()
-                && properties.getInbox().getCleanUp().getBatchSize() > MAX_IN_LIST_SIZE) {
-            throw new IllegalArgumentException(message.formatted("oncebox.inbox.clean-up.batch-size"));
-        }
-
         if (properties.getOutbox().isEnabled()) {
             if (properties.getOutbox().getCleanUp().isEnabled()
                     && properties.getOutbox().getCleanUp().getBatchSize() > MAX_IN_LIST_SIZE) {

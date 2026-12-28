@@ -37,8 +37,8 @@ public class DefaultInboxCache implements InboxCache {
     }
 
     @Override
-    public boolean isConsumed(UUID id) {
-        boolean isConsumed = cache.get(id.toString(), String.class) != null;
+    public boolean isConsumed(String scope, UUID id) {
+        boolean isConsumed = cache.get(toKey(scope, id), String.class) != null;
         if (isConsumed) {
             cacheListener.onHit();
             return true;
@@ -48,7 +48,11 @@ public class DefaultInboxCache implements InboxCache {
     }
 
     @Override
-    public void consume(UUID id) {
-        cache.put(id.toString(), "");
+    public void consume(String scope, UUID id) {
+        cache.put(toKey(scope, id), "");
+    }
+
+    private static String toKey(String scope, UUID id) {
+        return scope + ":" + id;
     }
 }

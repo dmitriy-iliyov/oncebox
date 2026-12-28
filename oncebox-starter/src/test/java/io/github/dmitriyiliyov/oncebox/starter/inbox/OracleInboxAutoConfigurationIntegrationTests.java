@@ -230,4 +230,16 @@ public class OracleInboxAutoConfigurationIntegrationTests {
     void transactionalConsumer_whenCacheEnabledAndCallerTransactionCommitted_shouldSkipRedeliveryFromCache() {
         verifier.transactionalConsumer_whenCacheEnabledAndCallerTransactionCommitted_shouldSkipRedeliveryFromCache();
     }
+
+    @Test
+    @DisplayName("IT consumers when their scopes differ should each process the event once")
+    void consumers_whenScopesDiffer_shouldEachProcessTheEventOnce() {
+        verifier.consumers_whenScopesDiffer_shouldEachProcessTheEventOnce();
+    }
+
+    @Test
+    @DisplayName("IT consumers when they share a scope should process the event once between them")
+    void consumers_whenScopeIsShared_shouldProcessTheEventOnceBetweenThem() {
+        verifier.consumers_whenScopeIsShared_shouldProcessTheEventOnceBetweenThem();
+    }
 }

@@ -25,8 +25,8 @@ public class InboxManagerMetricsDecorator implements InboxManager {
     }
 
     @Override
-    public boolean tryConsume(UUID id) {
-        boolean isConsumed = delegate.tryConsume(id);
+    public boolean tryConsume(String scope, UUID id) {
+        boolean isConsumed = delegate.tryConsume(scope, id);
         if (isConsumed) {
             consumed.increment();
         } else {
@@ -36,8 +36,8 @@ public class InboxManagerMetricsDecorator implements InboxManager {
     }
 
     @Override
-    public Set<UUID> tryConsumeAndGetDuplicates(Set<UUID> ids) {
-        Set<UUID> duplicates = delegate.tryConsumeAndGetDuplicates(ids);
+    public Set<UUID> tryConsumeAndGetDuplicates(String scope, Set<UUID> ids) {
+        Set<UUID> duplicates = delegate.tryConsumeAndGetDuplicates(scope, ids);
         if (!duplicates.isEmpty()) {
             double duplicatesCount = duplicates.size();
             rejectedDuplicates.increment(duplicatesCount);

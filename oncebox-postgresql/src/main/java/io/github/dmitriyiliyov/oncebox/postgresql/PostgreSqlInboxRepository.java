@@ -16,30 +16,33 @@ public class PostgreSqlInboxRepository implements InboxRepository {
     }
 
     @Override
-    public int saveIfAbsent(UUID id) {
+    public int saveIfAbsent(String scope, UUID id) {
         String sql = """
-            INSERT INTO inbox_events (id)
-            VALUES(?)
-            ON CONFLICT (id) DO NOTHING
+            INSERT INTO inbox_events (scope, id)
+            VALUES(?, ?)
+            ON CONFLICT (scope, id) DO NOTHING
         """;
         return jdbcTemplate.update(
                 sql,
-                ps -> ps.setObject(1, id)
+                ps -> {
+                    ps.setString(1, scope);
+                    ps.setObject(2, id);
+                }
         );
     }
 
     @Override
-    public Set<UUID> saveIfAbsent(Set<UUID> ids) {
+    public Set<UUID> saveIfAbsent(String scope, Set<UUID> ids) {
         if (!RepositoryUtils.isIdsValid(ids)) {
             return Collections.emptySet();
         }
 
         String sql = """
-                INSERT INTO inbox_events (id) 
+                INSERT INTO inbox_events (scope, id) 
                 VALUES %s 
-                ON CONFLICT (id) DO NOTHING
+                ON CONFLICT (scope, id) DO NOTHING
                 RETURNING id
-        """.formatted(RepositoryUtils.generateValuesPlaceholders(ids.size(), 1));
+        """.formatted(RepositoryUtils.generateValuesPlaceholders(ids.size(), 2));
 
         return new HashSet<>(
                 jdbcTemplate.query(
@@ -47,6 +50,7 @@ public class PostgreSqlInboxRepository implements InboxRepository {
                         ps -> {
                             int paramId = 1;
                             for (UUID id : ids) {
+                                ps.setString(paramId++, scope);
                                 ps.setObject(paramId++, id);
                             }
                         },
@@ -59,14 +63,14 @@ public class PostgreSqlInboxRepository implements InboxRepository {
     public int deleteBatchOlderThan(Duration age, int batchSize) {
         String sql = """
             WITH to_delete AS (
-                SELECT id 
+                SELECT scope, id 
                 FROM inbox_events 
                 WHERE consumed_at <= clock_timestamp() - (? * INTERVAL '1 millisecond')
                 ORDER BY consumed_at
                 LIMIT ?
             )
             DELETE FROM inbox_events
-            WHERE id IN (SELECT id FROM to_delete)
+            WHERE (scope, id) IN (SELECT scope, id FROM to_delete)
         """;
         return jdbcTemplate.update(
                 sql,

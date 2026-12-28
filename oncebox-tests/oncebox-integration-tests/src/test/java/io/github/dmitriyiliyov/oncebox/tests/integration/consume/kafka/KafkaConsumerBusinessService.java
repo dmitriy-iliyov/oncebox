@@ -52,6 +52,7 @@ public class KafkaConsumerBusinessService {
     public void listenSingleMessage(Message<BusinessEvent> message) {
         try {
             idempotentConsumer.consume(
+                    CONSUMER_GROUP,
                     message,
                     OnceboxHeadersUtils::extractId,
                     msg -> repository.save(msg.getPayload())
@@ -66,6 +67,7 @@ public class KafkaConsumerBusinessService {
     public void listenBatchMessages(List<Message<BusinessEvent>> messages) {
         try {
             idempotentConsumer.consume(
+                    CONSUMER_GROUP,
                     messages,
                     OnceboxHeadersUtils::extractId,
                     dedupedMessages -> repository.saveAll(
@@ -83,6 +85,7 @@ public class KafkaConsumerBusinessService {
         try {
             UUID eventId = OnceboxHeadersUtils.extractId(message);
             idempotentConsumer.consume(
+                    CONSUMER_GROUP,
                     eventId,
                     () -> repository.save(message.getPayload())
             );
@@ -100,6 +103,7 @@ public class KafkaConsumerBusinessService {
                     .collect(Collectors.toSet());
 
             idempotentConsumer.consume(
+                    CONSUMER_GROUP,
                     allIds,
                     newIds -> {
                         List<BusinessEvent> eventsToSave = messages.stream()

@@ -18,10 +18,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 class IdempotentConsumerMetricsDecoratorUnitTests {
+
+    private static final String SCOPE = "orders-consumer";
 
     @Mock
     private IdempotentConsumer delegate;
@@ -59,9 +62,10 @@ class IdempotentConsumerMetricsDecoratorUnitTests {
         UUID id = UUID.randomUUID();
         Runnable runnable = () -> {};
         
-        Mockito.doThrow(new RuntimeException()).when(delegate).consume(id, runnable);
+        RuntimeException failure = new IllegalStateException("failed");
+        Mockito.doThrow(failure).when(delegate).consume(SCOPE, id, runnable);
 
-        assertThrows(RuntimeException.class, () -> tested.consume(id, runnable));
+        assertThatThrownBy(() -> tested.consume(SCOPE, id, runnable)).isSameAs(failure);
         Mockito.verify(fails).increment();
     }
 
@@ -73,9 +77,10 @@ class IdempotentConsumerMetricsDecoratorUnitTests {
         EventIdExtractor<String> extractor = m -> UUID.randomUUID();
         Consumer<String> consumer = m -> {};
 
-        Mockito.doThrow(new RuntimeException()).when(delegate).consume(message, extractor, consumer);
+        RuntimeException failure = new IllegalStateException("failed");
+        Mockito.doThrow(failure).when(delegate).consume(SCOPE, message, extractor, consumer);
 
-        assertThrows(RuntimeException.class, () -> tested.consume(message, extractor, consumer));
+        assertThatThrownBy(() -> tested.consume(SCOPE, message, extractor, consumer)).isSameAs(failure);
         Mockito.verify(fails).increment();
     }
 
@@ -86,9 +91,10 @@ class IdempotentConsumerMetricsDecoratorUnitTests {
         Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
         Consumer<Set<UUID>> consumer = m -> {};
 
-        Mockito.doThrow(new RuntimeException()).when(delegate).consume(ids, consumer);
+        RuntimeException failure = new IllegalStateException("failed");
+        Mockito.doThrow(failure).when(delegate).consume(SCOPE, ids, consumer);
 
-        assertThrows(RuntimeException.class, () -> tested.consume(ids, consumer));
+        assertThatThrownBy(() -> tested.consume(SCOPE, ids, consumer)).isSameAs(failure);
         Mockito.verify(fails).increment(2.0);
     }
 
@@ -100,9 +106,10 @@ class IdempotentConsumerMetricsDecoratorUnitTests {
         EventIdExtractor<String> extractor = m -> UUID.randomUUID();
         Consumer<List<String>> consumer = m -> {};
 
-        Mockito.doThrow(new RuntimeException()).when(delegate).consume(messages, extractor, consumer);
+        RuntimeException failure = new IllegalStateException("failed");
+        Mockito.doThrow(failure).when(delegate).consume(SCOPE, messages, extractor, consumer);
 
-        assertThrows(RuntimeException.class, () -> tested.consume(messages, extractor, consumer));
+        assertThatThrownBy(() -> tested.consume(SCOPE, messages, extractor, consumer)).isSameAs(failure);
         Mockito.verify(fails).increment(3.0);
     }
 
@@ -115,10 +122,10 @@ class IdempotentConsumerMetricsDecoratorUnitTests {
         Runnable runnable = () -> {};
 
         // when
-        tested.consume(id, runnable);
+        tested.consume(SCOPE, id, runnable);
 
         // then
-        Mockito.verify(delegate).consume(id, runnable);
+        Mockito.verify(delegate).consume(SCOPE, id, runnable);
         Mockito.verifyNoInteractions(fails);
     }
 
@@ -132,10 +139,40 @@ class IdempotentConsumerMetricsDecoratorUnitTests {
         Consumer<List<String>> consumer = m -> {};
 
         // when
-        tested.consume(messages, extractor, consumer);
+        tested.consume(SCOPE, messages, extractor, consumer);
 
         // then
-        Mockito.verify(delegate).consume(messages, extractor, consumer);
+        Mockito.verify(delegate).consume(SCOPE, messages, extractor, consumer);
         Mockito.verifyNoInteractions(fails);
+    }
+
+    @Test
+    @DisplayName("UT consume(Set<UUID>, Consumer) when a null batch is refused should rethrow the failure and count no events")
+    void consumeSetConsumer_whenNullBatchIsRefused_shouldRethrowFailureAndCountNoEvents() {
+        // given
+        tested = new IdempotentConsumerMetricsDecorator(registry, delegate);
+        Consumer<Set<UUID>> consumer = m -> {};
+        RuntimeException failure = new IllegalArgumentException("scope cannot be empty or blank");
+        Mockito.doThrow(failure).when(delegate).consume(" ", (Set<UUID>) null, consumer);
+
+        // when / then
+        assertThatThrownBy(() -> tested.consume(" ", (Set<UUID>) null, consumer)).isSameAs(failure);
+        Mockito.verify(fails).increment(0.0);
+    }
+
+    @Test
+    @DisplayName("UT consume(List<T>, Extractor, Consumer) when a null batch is refused should rethrow the failure"
+            + " and count no events")
+    void consumeListExtractorConsumer_whenNullBatchIsRefused_shouldRethrowFailureAndCountNoEvents() {
+        // given
+        tested = new IdempotentConsumerMetricsDecorator(registry, delegate);
+        EventIdExtractor<String> extractor = m -> UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        Consumer<List<String>> consumer = m -> {};
+        RuntimeException failure = new IllegalArgumentException("scope cannot be empty or blank");
+        Mockito.doThrow(failure).when(delegate).consume(" ", (List<String>) null, extractor, consumer);
+
+        // when / then
+        assertThatThrownBy(() -> tested.consume(" ", (List<String>) null, extractor, consumer)).isSameAs(failure);
+        Mockito.verify(fails).increment(0.0);
     }
 }

@@ -60,6 +60,7 @@ public class KafkaAutoCommitBusinessService {
             throw new RuntimeException("Simulated failure in the middle of a poll");
         }
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 message,
                 OnceboxHeadersUtils::extractId,
                 msg -> repository.save(msg.getPayload())

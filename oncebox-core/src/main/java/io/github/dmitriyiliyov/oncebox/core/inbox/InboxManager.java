@@ -6,6 +6,8 @@ import java.util.UUID;
 
 /**
  * Tracks the IDs of events that have already been consumed, for idempotent processing.
+ * <p>
+ * The IDs are tracked per scope: an ID consumed in one scope is still new in another.
  */
 public interface InboxManager {
 
@@ -15,10 +17,12 @@ public interface InboxManager {
      * Joins the caller's transaction if there is one, and the ID is rolled back with it. Otherwise the ID is
      * committed at once and stays recorded whatever happens to the handler of the event.
      *
-     * @param id the ID of the event.
-     * @return   {@code true} if the ID was recorded by this call, {@code false} if it had already been consumed.
+     * @param scope the scope the event is consumed in, cannot be null, empty, blank or longer than 255
+     *              characters, nor start or end with whitespace.
+     * @param id    the ID of the event.
+     * @return      {@code true} if the ID was recorded by this call, {@code false} if it had already been consumed.
      */
-    boolean tryConsume(UUID id);
+    boolean tryConsume(String scope, UUID id);
 
     /**
      * Marks the IDs that are not yet recorded as consumed and returns those that already were.
@@ -26,10 +30,12 @@ public interface InboxManager {
      * Joins the caller's transaction if there is one, and the IDs are rolled back with it. Otherwise the IDs are
      * committed at once and stay recorded whatever happens to the handler of the events.
      *
-     * @param ids the set of event IDs to filter.
-     * @return    the subset of {@code ids} that had already been consumed.
+     * @param scope the scope the events are consumed in, cannot be null, empty, blank or longer than 255
+     *              characters, nor start or end with whitespace.
+     * @param ids   the set of event IDs to filter.
+     * @return      the subset of {@code ids} that had already been consumed.
      */
-    Set<UUID> tryConsumeAndGetDuplicates(Set<UUID> ids);
+    Set<UUID> tryConsumeAndGetDuplicates(String scope, Set<UUID> ids);
 
     /**
      * Cleans up (deletes) consumed event records that have exceeded their TTL.

@@ -13,24 +13,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * The business operation of the consumers, counting what reached the listener and what reached the operation, so
  * that a test sees how many deliveries the idempotent consumer skipped: deliveries minus runs.
+ * Both are counted per scope, since one event may reach several consumers.
  * <p>
- * An event marked with {@link #failFirstRunOf(UUID)} has its first run write the business row and then throw, the
- * way an operation fails halfway; the listener rethrows and the broker delivers the event again.
+ * An event marked with {@link #failFirstRunOf(String, UUID)} has its first run in that scope write the business row
+ * and then throw, the way an operation fails halfway; the listener rethrows and the broker delivers the event again.
  */
 public class RecordingBusinessOperation {
 
     private final TestOutboxRepository repository;
-    private final Map<UUID, AtomicInteger> deliveries = new ConcurrentHashMap<>();
-    private final Map<UUID, AtomicInteger> runs = new ConcurrentHashMap<>();
+    private final Map<ScopedEvent, AtomicInteger> deliveries = new ConcurrentHashMap<>();
+    private final Map<ScopedEvent, AtomicInteger> runs = new ConcurrentHashMap<>();
     private final Map<UUID, List<String>> recordKeys = new ConcurrentHashMap<>();
-    private final Set<UUID> failingFirstRun = ConcurrentHashMap.newKeySet();
+    private final Set<ScopedEvent> failingFirstRun = ConcurrentHashMap.newKeySet();
 
     public RecordingBusinessOperation(TestOutboxRepository repository) {
         this.repository = repository;
     }
 
-    public void recordDelivery(UUID verifyId) {
-        deliveries.computeIfAbsent(verifyId, id -> new AtomicInteger()).incrementAndGet();
+    public void recordDelivery(String scope, UUID verifyId) {
+        deliveries.computeIfAbsent(new ScopedEvent(scope, verifyId), id -> new AtomicInteger()).incrementAndGet();
     }
 
     /**
@@ -40,20 +41,22 @@ public class RecordingBusinessOperation {
         recordKeys.computeIfAbsent(verifyId, id -> new CopyOnWriteArrayList<>()).add(key);
     }
 
-    public void run(UUID verifyId) {
-        runs.computeIfAbsent(verifyId, id -> new AtomicInteger()).incrementAndGet();
+    public void run(String scope, UUID verifyId) {
+        runs.computeIfAbsent(new ScopedEvent(scope, verifyId), id -> new AtomicInteger()).incrementAndGet();
         repository.saveConsumedBusiness(verifyId);
-        if (failingFirstRun.remove(verifyId)) {
-            throw new IllegalStateException("Simulated failure of the first run for verifyId=%s".formatted(verifyId));
+        if (failingFirstRun.remove(new ScopedEvent(scope, verifyId))) {
+            throw new IllegalStateException(
+                    "Simulated failure of the first run for scope=%s, verifyId=%s".formatted(scope, verifyId)
+            );
         }
     }
 
-    public void failFirstRunOf(UUID verifyId) {
-        failingFirstRun.add(verifyId);
+    public void failFirstRunOf(String scope, UUID verifyId) {
+        failingFirstRun.add(new ScopedEvent(scope, verifyId));
     }
 
-    public int deliveries(UUID verifyId) {
-        AtomicInteger count = deliveries.get(verifyId);
+    public int deliveries(String scope, UUID verifyId) {
+        AtomicInteger count = deliveries.get(new ScopedEvent(scope, verifyId));
         return count == null ? 0 : count.get();
     }
 
@@ -65,8 +68,8 @@ public class RecordingBusinessOperation {
         return recordKeys.getOrDefault(verifyId, List.of());
     }
 
-    public int runs(UUID verifyId) {
-        AtomicInteger count = runs.get(verifyId);
+    public int runs(String scope, UUID verifyId) {
+        AtomicInteger count = runs.get(new ScopedEvent(scope, verifyId));
         return count == null ? 0 : count.get();
     }
 
@@ -80,4 +83,6 @@ public class RecordingBusinessOperation {
         recordKeys.clear();
         failingFirstRun.clear();
     }
+
+    private record ScopedEvent(String scope, UUID verifyId) {}
 }

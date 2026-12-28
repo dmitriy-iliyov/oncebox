@@ -12,8 +12,6 @@ import org.springframework.messaging.Message;
 
 public class KafkaConsumerBusinessService {
 
-    public static final String CONSUMER_GROUP = "e2e-consumer-group";
-
     private static final Logger log = LoggerFactory.getLogger(KafkaConsumerBusinessService.class);
 
     private final IdempotentConsumer transactionalConsumer;
@@ -28,31 +26,63 @@ public class KafkaConsumerBusinessService {
         this.operation = operation;
     }
 
-    @KafkaListener(topics = E2eEvents.TOPIC, groupId = CONSUMER_GROUP, containerFactory = "inboxKafkaListenerContainerFactory")
+    @KafkaListener(
+            topics = E2eEvents.TOPIC,
+            groupId = ConsumerScopes.DEFAULT,
+            containerFactory = "inboxKafkaListenerContainerFactory"
+    )
     public void listen(Message<BusinessEvent> message) {
-        consume(transactionalConsumer, message);
+        consume(ConsumerScopes.DEFAULT, transactionalConsumer, message);
     }
 
     @KafkaListener(
             topics = E2eEvents.AT_MOST_ONCE_TOPIC,
-            groupId = CONSUMER_GROUP,
+            groupId = ConsumerScopes.DEFAULT,
             containerFactory = "inboxKafkaListenerContainerFactory"
     )
     public void listenAtMostOnce(Message<BusinessEvent> message) {
-        consume(nonTransactionalConsumer, message);
+        consume(ConsumerScopes.DEFAULT, nonTransactionalConsumer, message);
     }
 
-    private void consume(IdempotentConsumer consumer, Message<BusinessEvent> message) {
+    @KafkaListener(
+            topics = E2eEvents.FAN_OUT_TOPIC,
+            groupId = ConsumerScopes.FAN_OUT_FIRST,
+            containerFactory = "inboxKafkaListenerContainerFactory"
+    )
+    public void listenFanOutFirst(Message<BusinessEvent> message) {
+        consume(ConsumerScopes.FAN_OUT_FIRST, transactionalConsumer, message);
+    }
+
+    @KafkaListener(
+            topics = E2eEvents.FAN_OUT_TOPIC,
+            groupId = ConsumerScopes.FAN_OUT_SECOND,
+            containerFactory = "inboxKafkaListenerContainerFactory"
+    )
+    public void listenFanOutSecond(Message<BusinessEvent> message) {
+        consume(ConsumerScopes.FAN_OUT_SECOND, transactionalConsumer, message);
+    }
+
+    @KafkaListener(
+            topics = E2eEvents.FAN_OUT_TOPIC,
+            groupId = ConsumerScopes.FAN_OUT_AT_MOST_ONCE,
+            containerFactory = "inboxKafkaListenerContainerFactory"
+    )
+    public void listenFanOutAtMostOnce(Message<BusinessEvent> message) {
+        consume(ConsumerScopes.FAN_OUT_AT_MOST_ONCE, nonTransactionalConsumer, message);
+    }
+
+    private void consume(String scope, IdempotentConsumer consumer, Message<BusinessEvent> message) {
         operation.recordKey(
                 message.getPayload().verifyId(),
                 message.getHeaders().get(KafkaHeaders.RECEIVED_KEY, String.class)
         );
-        operation.recordDelivery(message.getPayload().verifyId());
+        operation.recordDelivery(scope, message.getPayload().verifyId());
         try {
             consumer.consume(
+                    scope,
                     message,
                     OnceboxHeadersUtils::extractId,
-                    msg -> operation.run(msg.getPayload().verifyId())
+                    msg -> operation.run(scope, msg.getPayload().verifyId())
             );
         } catch (Exception e) {
             log.error("Error when consuming message", e);

@@ -18,6 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Transactional
 public class CallerTransactionBusinessService {
 
+    public static final String SCOPE = "test-caller-transaction-consumer";
+
     private final IdempotentConsumer transactionalConsumer;
     private final IdempotentConsumer nonTransactionalConsumer;
     private final ConsumerBusinessRepository repository;
@@ -57,13 +59,13 @@ public class CallerTransactionBusinessService {
     }
 
     private void consumeMessage(IdempotentConsumer consumer, Message<BusinessEvent> message) {
-        consumer.consume(message, OnceboxHeadersUtils::extractId, this::runOperation);
+        consumer.consume(SCOPE, message, OnceboxHeadersUtils::extractId, this::runOperation);
         failFirstDelivery(OnceboxHeadersUtils.extractId(message));
     }
 
     private void consumeId(IdempotentConsumer consumer, Message<BusinessEvent> message) {
         UUID eventId = OnceboxHeadersUtils.extractId(message);
-        consumer.consume(eventId, () -> runOperation(message));
+        consumer.consume(SCOPE, eventId, () -> runOperation(message));
         failFirstDelivery(eventId);
     }
 

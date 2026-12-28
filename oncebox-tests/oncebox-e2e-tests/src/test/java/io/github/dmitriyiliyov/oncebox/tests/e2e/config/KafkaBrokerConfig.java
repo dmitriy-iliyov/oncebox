@@ -34,6 +34,11 @@ public class KafkaBrokerConfig {
         return TopicBuilder.name(E2eEvents.AT_MOST_ONCE_TOPIC).partitions(1).replicas(1).build();
     }
 
+    @Bean
+    public NewTopic e2eFanOutEventsTopic() {
+        return TopicBuilder.name(E2eEvents.FAN_OUT_TOPIC).partitions(1).replicas(1).build();
+    }
+
     /**
      * Dedicated sender template with aggressive timeouts so broker outages fail fast
      * and retry/DLQ scenarios do not wait for the default 2-minute delivery timeout.

@@ -63,6 +63,7 @@ public class KafkaConsumerFaultyBusinessService {
     @KafkaListener(topics = "#{__listener.name('" + SINGLE_FAILING_TOPIC + "')}", groupId = CONSUMER_GROUP, containerFactory = "testSingleKafkaListenerContainerFactory")
     public void listenFailing(Message<BusinessEvent> message) {
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 message,
                 OnceboxHeadersUtils::extractId,
                 msg -> {
@@ -78,6 +79,7 @@ public class KafkaConsumerFaultyBusinessService {
     @KafkaListener(topics = "#{__listener.name('" + BATCH_FAILING_TOPIC + "')}", groupId = CONSUMER_GROUP, containerFactory = "testBatchKafkaListenerContainerFactory")
     public void listenBatchFailing(List<Message<BusinessEvent>> messages) {
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 messages,
                 OnceboxHeadersUtils::extractId,
                 deduped -> {
@@ -94,6 +96,7 @@ public class KafkaConsumerFaultyBusinessService {
     public void listenSingleIdFailing(Message<BusinessEvent> message) {
         UUID eventId = OnceboxHeadersUtils.extractId(message);
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 eventId,
                 () -> {
                     repository.save(message.getPayload());
@@ -112,6 +115,7 @@ public class KafkaConsumerFaultyBusinessService {
                 .collect(Collectors.toSet());
 
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 allIds,
                 newIds -> {
                     List<BusinessEvent> eventsToSave = messages.stream()

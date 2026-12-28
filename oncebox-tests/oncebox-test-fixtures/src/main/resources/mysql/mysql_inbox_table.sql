@@ -1,6 +1,8 @@
 CREATE TABLE IF NOT EXISTS inbox_events (
-    id BINARY(16) PRIMARY KEY,
-    consumed_at DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6))
+    scope VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    id BINARY(16) NOT NULL,
+    consumed_at DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6)),
+    PRIMARY KEY (scope, id)
 );
 
 SET @exists := (

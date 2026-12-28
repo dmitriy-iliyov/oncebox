@@ -25,19 +25,22 @@ public class MySqlInboxRepository implements InboxRepository {
     }
 
     @Override
-    public int saveIfAbsent(UUID id) {
+    public int saveIfAbsent(String scope, UUID id) {
         String sql = """
-            INSERT IGNORE INTO inbox_events (id)
-            VALUES(?)
+            INSERT IGNORE INTO inbox_events (scope, id)
+            VALUES(?, ?)
         """;
         return jdbcTemplate.update(
                 sql,
-                ps -> uuidHelper.setToPs(ps, 1, id)
+                ps -> {
+                    ps.setString(1, scope);
+                    uuidHelper.setToPs(ps, 2, id);
+                }
         );
     }
 
     @Override
-    public Set<UUID> saveIfAbsent(Set<UUID> ids) {
+    public Set<UUID> saveIfAbsent(String scope, Set<UUID> ids) {
         if (!RepositoryUtils.isIdsValid(ids)) {
             return Collections.emptySet();
         }
@@ -45,11 +48,14 @@ public class MySqlInboxRepository implements InboxRepository {
         String existsIdsSql = """
             SELECT id 
             FROM inbox_events
-            WHERE id IN (%s)
+            WHERE scope = ? AND id IN (%s)
         """.formatted(RepositoryUtils.generateIdsPlaceholders(ids));
         List<UUID> existsIds = jdbcTemplate.query(
                 existsIdsSql,
-                ps -> uuidHelper.setToPs(ps, 1, ids),
+                ps -> {
+                    ps.setString(1, scope);
+                    uuidHelper.setToPs(ps, 2, ids);
+                },
                 (rs, rowNum) -> mapper.fromBytesToUuid(rs.getBytes("id"))
         );
 
@@ -61,14 +67,15 @@ public class MySqlInboxRepository implements InboxRepository {
         }
 
         String insertSql = """
-            INSERT IGNORE INTO inbox_events(id)
+            INSERT IGNORE INTO inbox_events (scope, id)
             VALUES %s
-        """.formatted(RepositoryUtils.generateValuesPlaceholders(nonExistsIds.size(), 1));
+        """.formatted(RepositoryUtils.generateValuesPlaceholders(nonExistsIds.size(), 2));
         int updatedRows = jdbcTemplate.update(
                 insertSql,
                 ps -> {
                     int paramId = 1;
                     for (UUID id: nonExistsIds) {
+                        ps.setString(paramId++, scope);
                         ps.setBytes(paramId++, uuidHelper.uuidToBytes(id));
                     }
                 }

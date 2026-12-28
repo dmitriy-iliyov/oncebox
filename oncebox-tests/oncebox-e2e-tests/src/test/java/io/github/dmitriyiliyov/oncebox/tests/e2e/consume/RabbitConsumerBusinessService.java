@@ -27,21 +27,40 @@ public class RabbitConsumerBusinessService {
 
     @RabbitListener(queues = E2eEvents.QUEUE, containerFactory = "inboxRabbitListenerContainerFactory")
     public void listen(Message<BusinessEvent> message) {
-        consume(transactionalConsumer, message);
+        consume(ConsumerScopes.DEFAULT, transactionalConsumer, message);
     }
 
     @RabbitListener(queues = E2eEvents.AT_MOST_ONCE_QUEUE, containerFactory = "inboxRabbitListenerContainerFactory")
     public void listenAtMostOnce(Message<BusinessEvent> message) {
-        consume(nonTransactionalConsumer, message);
+        consume(ConsumerScopes.DEFAULT, nonTransactionalConsumer, message);
     }
 
-    private void consume(IdempotentConsumer consumer, Message<BusinessEvent> message) {
-        operation.recordDelivery(message.getPayload().verifyId());
+    @RabbitListener(queues = E2eEvents.FAN_OUT_FIRST_QUEUE, containerFactory = "inboxRabbitListenerContainerFactory")
+    public void listenFanOutFirst(Message<BusinessEvent> message) {
+        consume(ConsumerScopes.FAN_OUT_FIRST, transactionalConsumer, message);
+    }
+
+    @RabbitListener(queues = E2eEvents.FAN_OUT_SECOND_QUEUE, containerFactory = "inboxRabbitListenerContainerFactory")
+    public void listenFanOutSecond(Message<BusinessEvent> message) {
+        consume(ConsumerScopes.FAN_OUT_SECOND, transactionalConsumer, message);
+    }
+
+    @RabbitListener(
+            queues = E2eEvents.FAN_OUT_AT_MOST_ONCE_QUEUE,
+            containerFactory = "inboxRabbitListenerContainerFactory"
+    )
+    public void listenFanOutAtMostOnce(Message<BusinessEvent> message) {
+        consume(ConsumerScopes.FAN_OUT_AT_MOST_ONCE, nonTransactionalConsumer, message);
+    }
+
+    private void consume(String scope, IdempotentConsumer consumer, Message<BusinessEvent> message) {
+        operation.recordDelivery(scope, message.getPayload().verifyId());
         try {
             consumer.consume(
+                    scope,
                     message,
                     OnceboxHeadersUtils::extractId,
-                    msg -> operation.run(msg.getPayload().verifyId())
+                    msg -> operation.run(scope, msg.getPayload().verifyId())
             );
         } catch (Exception e) {
             log.error("Error when consuming message", e);

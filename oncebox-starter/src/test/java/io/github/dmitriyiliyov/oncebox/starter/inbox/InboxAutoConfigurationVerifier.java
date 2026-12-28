@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class InboxAutoConfigurationVerifier {
 
+    private static final String SCOPE = "inbox-it-consumer";
     private static final String TRANSACTIONAL_CONSUMER = "inboxTransactionalIdempotentConsumer";
     private static final String NON_TRANSACTIONAL_CONSUMER = "inboxNonTransactionalIdempotentConsumer";
 
@@ -497,8 +498,8 @@ public class InboxAutoConfigurationVerifier {
                     InboxManager manager = ctx.getBean(InboxManager.class);
                     UUID id = UUID.randomUUID();
 
-                    assertThat(manager.tryConsume(id)).isTrue();
-                    assertThat(manager.tryConsume(id)).isFalse();
+                    assertThat(manager.tryConsume(SCOPE, id)).isTrue();
+                    assertThat(manager.tryConsume(SCOPE, id)).isFalse();
                 });
     }
 
@@ -509,8 +510,8 @@ public class InboxAutoConfigurationVerifier {
                     InboxManager manager = ctx.getBean(InboxManager.class);
                     Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
 
-                    assertThat(manager.tryConsumeAndGetDuplicates(ids)).isEmpty();
-                    assertThat(manager.tryConsumeAndGetDuplicates(ids)).isEqualTo(ids);
+                    assertThat(manager.tryConsumeAndGetDuplicates(SCOPE, ids)).isEmpty();
+                    assertThat(manager.tryConsumeAndGetDuplicates(SCOPE, ids)).isEqualTo(ids);
                 });
     }
 
@@ -523,13 +524,13 @@ public class InboxAutoConfigurationVerifier {
                     Set<UUID> ids = Set.of(UUID.randomUUID());
 
                     transactionTemplate(ctx).executeWithoutResult(status -> {
-                        assertThat(manager.tryConsume(id)).isTrue();
-                        assertThat(manager.tryConsumeAndGetDuplicates(ids)).isEmpty();
+                        assertThat(manager.tryConsume(SCOPE, id)).isTrue();
+                        assertThat(manager.tryConsumeAndGetDuplicates(SCOPE, ids)).isEmpty();
                         status.setRollbackOnly();
                     });
 
-                    assertThat(manager.tryConsume(id)).isTrue();
-                    assertThat(manager.tryConsumeAndGetDuplicates(ids)).isEmpty();
+                    assertThat(manager.tryConsume(SCOPE, id)).isTrue();
+                    assertThat(manager.tryConsumeAndGetDuplicates(SCOPE, ids)).isEmpty();
                 });
     }
 
@@ -541,9 +542,13 @@ public class InboxAutoConfigurationVerifier {
                     UUID id = UUID.randomUUID();
                     AtomicInteger runs = new AtomicInteger();
 
-                    assertThatThrownBy(() -> consumer.consume(id, () -> { throw new IllegalStateException("failed"); }))
+                    assertThatThrownBy(() -> consumer.consume(
+                            SCOPE,
+                            id,
+                            () -> { throw new IllegalStateException("failed"); }
+                    ))
                             .isInstanceOf(IllegalStateException.class);
-                    consumer.consume(id, runs::incrementAndGet);
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).hasValue(1);
                 });
@@ -557,9 +562,13 @@ public class InboxAutoConfigurationVerifier {
                     UUID id = UUID.randomUUID();
                     AtomicInteger runs = new AtomicInteger();
 
-                    assertThatThrownBy(() -> consumer.consume(id, () -> { throw new IllegalStateException("failed"); }))
+                    assertThatThrownBy(() -> consumer.consume(
+                            SCOPE,
+                            id,
+                            () -> { throw new IllegalStateException("failed"); }
+                    ))
                             .isInstanceOf(IllegalStateException.class);
-                    consumer.consume(id, runs::incrementAndGet);
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).hasValue(0);
                 });
@@ -573,9 +582,13 @@ public class InboxAutoConfigurationVerifier {
                     Set<UUID> ids = Set.of(UUID.randomUUID(), UUID.randomUUID());
                     AtomicInteger runs = new AtomicInteger();
 
-                    assertThatThrownBy(() -> consumer.consume(ids, batch -> { throw new IllegalStateException("failed"); }))
+                    assertThatThrownBy(() -> consumer.consume(
+                            SCOPE,
+                            ids,
+                            batch -> { throw new IllegalStateException("failed"); }
+                    ))
                             .isInstanceOf(IllegalStateException.class);
-                    consumer.consume(ids, batch -> runs.incrementAndGet());
+                    consumer.consume(SCOPE, ids, batch -> runs.incrementAndGet());
 
                     assertThat(runs).hasValue(0);
                 });
@@ -590,10 +603,10 @@ public class InboxAutoConfigurationVerifier {
                     AtomicInteger runs = new AtomicInteger();
 
                     transactionTemplate(ctx).executeWithoutResult(status -> {
-                        consumer.consume(id, runs::incrementAndGet);
+                        consumer.consume(SCOPE, id, runs::incrementAndGet);
                         status.setRollbackOnly();
                     });
-                    consumer.consume(id, runs::incrementAndGet);
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).hasValue(2);
                 });
@@ -608,10 +621,10 @@ public class InboxAutoConfigurationVerifier {
                     AtomicInteger runs = new AtomicInteger();
 
                     transactionTemplate(ctx).executeWithoutResult(status -> {
-                        consumer.consume(id, runs::incrementAndGet);
+                        consumer.consume(SCOPE, id, runs::incrementAndGet);
                         status.setRollbackOnly();
                     });
-                    consumer.consume(id, runs::incrementAndGet);
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).hasValue(2);
                 });
@@ -626,10 +639,10 @@ public class InboxAutoConfigurationVerifier {
                     AtomicInteger runs = new AtomicInteger();
 
                     transactionTemplate(ctx).executeWithoutResult(status -> {
-                        consumer.consume(id, runs::incrementAndGet);
+                        consumer.consume(SCOPE, id, runs::incrementAndGet);
                         status.setRollbackOnly();
                     });
-                    consumer.consume(id, runs::incrementAndGet);
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).as("operation runs, the first one rolled back").hasValue(2);
                 });
@@ -645,10 +658,10 @@ public class InboxAutoConfigurationVerifier {
 
                     // the message is the id itself, so the extractor needs no broker type
                     transactionTemplate(ctx).executeWithoutResult(status -> {
-                        consumer.consume(id, message -> message, message -> runs.incrementAndGet());
+                        consumer.consume(SCOPE, id, message -> message, message -> runs.incrementAndGet());
                         status.setRollbackOnly();
                     });
-                    consumer.consume(id, message -> message, message -> runs.incrementAndGet());
+                    consumer.consume(SCOPE, id, message -> message, message -> runs.incrementAndGet());
 
                     assertThat(runs).as("operation runs, the first one rolled back").hasValue(2);
                 });
@@ -663,10 +676,10 @@ public class InboxAutoConfigurationVerifier {
                     AtomicInteger runs = new AtomicInteger();
 
                     transactionTemplate(ctx).executeWithoutResult(status -> {
-                        consumer.consume(id, runs::incrementAndGet);
+                        consumer.consume(SCOPE, id, runs::incrementAndGet);
                         status.setRollbackOnly();
                     });
-                    consumer.consume(id, runs::incrementAndGet);
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).as("operation runs, the first one rolled back").hasValue(2);
                 });
@@ -680,14 +693,54 @@ public class InboxAutoConfigurationVerifier {
                     UUID id = UUID.randomUUID();
                     AtomicInteger runs = new AtomicInteger();
 
-                    transactionTemplate(ctx).executeWithoutResult(status -> consumer.consume(id, runs::incrementAndGet));
-                    consumer.consume(id, runs::incrementAndGet);
+                    transactionTemplate(ctx).executeWithoutResult(
+                            status -> consumer.consume(SCOPE, id, runs::incrementAndGet)
+                    );
+                    consumer.consume(SCOPE, id, runs::incrementAndGet);
 
                     assertThat(runs).as("operation runs").hasValue(1);
                     // the inbox table would skip the redelivery as well, only the cache entry shows the cache did it
-                    assertThat(ctx.getBean(CacheManager.class).getCache("oncebox").get(id.toString()))
+                    assertThat(ctx.getBean(CacheManager.class).getCache("oncebox").get(SCOPE + ":" + id))
                             .as("cache entry of the committed id")
                             .isNotNull();
+                });
+    }
+
+    public void consumers_whenScopesDiffer_shouldEachProcessTheEventOnce() {
+        getBaseContextRunner()
+                .withPropertyValues("oncebox.schema.mode=DEV", "oncebox.inbox.cache.enabled=true")
+                .run(ctx -> {
+                    IdempotentConsumer orders = ctx.getBean(TRANSACTIONAL_CONSUMER, IdempotentConsumer.class);
+                    IdempotentConsumer billing = ctx.getBean(NON_TRANSACTIONAL_CONSUMER, IdempotentConsumer.class);
+                    UUID id = UUID.randomUUID();
+                    AtomicInteger ordersRuns = new AtomicInteger();
+                    AtomicInteger billingRuns = new AtomicInteger();
+
+                    for (int delivery = 0; delivery < 2; delivery++) {
+                        orders.consume("orders", id, ordersRuns::incrementAndGet);
+                        billing.consume("billing", id, billingRuns::incrementAndGet);
+                    }
+
+                    assertThat(ordersRuns).as("runs of the orders consumer").hasValue(1);
+                    assertThat(billingRuns).as("runs of the billing consumer").hasValue(1);
+                });
+    }
+
+    public void consumers_whenScopeIsShared_shouldProcessTheEventOnceBetweenThem() {
+        getBaseContextRunner()
+                .withPropertyValues("oncebox.schema.mode=DEV")
+                .run(ctx -> {
+                    IdempotentConsumer first = ctx.getBean(TRANSACTIONAL_CONSUMER, IdempotentConsumer.class);
+                    IdempotentConsumer second = ctx.getBean(NON_TRANSACTIONAL_CONSUMER, IdempotentConsumer.class);
+                    UUID id = UUID.randomUUID();
+                    AtomicInteger firstRuns = new AtomicInteger();
+                    AtomicInteger secondRuns = new AtomicInteger();
+
+                    first.consume(SCOPE, id, firstRuns::incrementAndGet);
+                    second.consume(SCOPE, id, secondRuns::incrementAndGet);
+
+                    assertThat(firstRuns).as("runs of the first consumer").hasValue(1);
+                    assertThat(secondRuns).as("runs of the second consumer").hasValue(0);
                 });
     }
 

@@ -80,9 +80,9 @@ class PostgreSqlLiquibaseOnceboxSchemaIntegrationTests {
     }
 
     @Test
-    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add aggregate_key and keep the rows")
-    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows() {
-        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddAggregateKeyAndKeepTheRows();
+    @DisplayName("IT migrate() when only V1 was applied and tables hold data should add the new columns and keep the rows")
+    void migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows() {
+        verifier.migrate_whenOnlyFirstVersionWasAppliedAndTablesHoldData_shouldAddNewColumnsAndKeepTheRows();
     }
 
     @Test
@@ -95,5 +95,11 @@ class PostgreSqlLiquibaseOnceboxSchemaIntegrationTests {
     @DisplayName("IT save() when the aggregate key is 255 multi-byte characters should read it back whole")
     void save_whenAggregateKeyIs255MultiByteCharacters_shouldReadItBackWhole() {
         verifier.save_whenAggregateKeyIs255MultiByteCharacters_shouldReadItBackWhole();
+    }
+
+    @Test
+    @DisplayName("IT migrate() when the inbox key has another name should replace it and keep the rows")
+    void migrate_whenInboxKeyHasAnotherName_shouldReplaceItAndKeepTheRows() {
+        verifier.migrate_whenInboxKeyHasAnotherName_shouldReplaceItAndKeepTheRows();
     }
 }

@@ -39,9 +39,11 @@ public interface TestOutboxRepository {
 
     void shiftDlqEventTimestamps(UUID id, Duration shift);
 
-    boolean isConsumed(UUID eventId);
+    boolean isConsumed(String scope, UUID eventId);
 
-    void shiftConsumedEventTimestamp(UUID eventId, Duration shift);
+    List<String> findConsumedScopes(UUID eventId);
+
+    void shiftConsumedEventTimestamp(String scope, UUID eventId, Duration shift);
 
     void saveProducedBusiness(UUID verifyId);
 

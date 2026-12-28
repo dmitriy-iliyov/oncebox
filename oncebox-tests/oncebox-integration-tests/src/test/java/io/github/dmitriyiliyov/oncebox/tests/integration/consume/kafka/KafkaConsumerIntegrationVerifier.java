@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.dmitriyiliyov.oncebox.core.OnceboxHeaders;
 import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.ConsumerVariant;
+import io.github.dmitriyiliyov.oncebox.tests.integration.consume.shared.InboxRow;
 import io.github.dmitriyiliyov.oncebox.tests.integration.domain.BusinessEvent;
 import io.github.dmitriyiliyov.oncebox.tests.integration.utils.IdExtractor;
 import org.awaitility.Awaitility;
@@ -59,7 +60,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(KafkaConsumerBusinessService.CONSUMER_GROUP, eventId));
     }
 
     public void consumeId_shouldSaveToBusinessAndInboxTables() {
@@ -71,7 +72,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(KafkaConsumerBusinessService.CONSUMER_GROUP, eventId));
     }
 
     public void consume_shouldBeIdempotent_whenSameMessageReceivedTwice() {
@@ -85,7 +86,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(KafkaConsumerBusinessService.CONSUMER_GROUP, eventId));
     }
 
     public void consumeId_shouldBeIdempotent_whenSameMessageReceivedTwice() {
@@ -99,7 +100,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(KafkaConsumerBusinessService.CONSUMER_GROUP, eventId));
     }
 
     public void consume_shouldSaveAllSingleMessages(int count) {
@@ -114,8 +115,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consumeId_shouldSaveAllSingleMessages(int count) {
@@ -130,8 +131,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consume_shouldSaveBatchToBusinessAndInboxTables(int batchSize) {
@@ -144,8 +145,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consumeId_shouldSaveBatchToBusinessAndInboxTables(int batchSize) {
@@ -158,8 +159,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consume_shouldBeIdempotent_whenSameBatchReceivedTwice(int batchSize) {
@@ -174,8 +175,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consumeId_shouldBeIdempotent_whenSameBatchReceivedTwice(int batchSize) {
@@ -190,8 +191,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consume_shouldProcessOnlyNewMessages_whenBatchContainsDuplicates() {
@@ -220,8 +221,8 @@ public class KafkaConsumerIntegrationVerifier {
         List<UUID> allEventIds = new ArrayList<>(firstEventIds);
         allEventIds.addAll(newEventIds);
 
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(allEventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, allEventIds));
     }
 
     public void consumeId_shouldProcessOnlyNewMessages_whenBatchContainsDuplicates() {
@@ -250,8 +251,8 @@ public class KafkaConsumerIntegrationVerifier {
         List<UUID> allEventIds = new ArrayList<>(firstEventIds);
         allEventIds.addAll(newEventIds);
 
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(allEventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerBusinessService.CONSUMER_GROUP, allEventIds));
     }
 
     public void consume_shouldRollbackBothTables_whenBusinessOperationFails() {
@@ -267,7 +268,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consumeId_shouldRollbackBothTables_whenBusinessOperationFails() {
@@ -283,7 +284,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consume_shouldRollbackBothTables_whenBatchOperationFails(int batchSize) {
@@ -299,7 +300,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consumeId_shouldRollbackBothTables_whenBatchOperationFails(int batchSize) {
@@ -315,7 +316,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
     }
 
     public void consume_shouldBeRetryable_afterTransactionRollback() {
@@ -330,7 +331,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         faultyService.setShouldFail(false);
         sendToFailingTopic(eventId, verifyId);
@@ -338,7 +339,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(KafkaConsumerFaultyBusinessService.CONSUMER_GROUP, eventId));
     }
 
     public void consumeId_shouldBeRetryable_afterTransactionRollback() {
@@ -353,7 +354,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         faultyService.setShouldFail(false);
         sendToIdFailingTopic(eventId, verifyId);
@@ -361,7 +362,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitBusinessCount(1);
 
         assertThat(selectBusinessVerifyIds()).containsOnly(verifyId);
-        assertThat(selectConsumedEventIds()).containsOnly(eventId);
+        assertThat(selectInboxRows()).containsExactly(new InboxRow(KafkaConsumerFaultyBusinessService.CONSUMER_GROUP, eventId));
     }
 
     public void consume_shouldBeBatchRetryable_afterTransactionRollback(int batchSize) {
@@ -376,7 +377,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         faultyService.setShouldFail(false);
         sendBatchToFailingTopic(eventIds, verifyIds);
@@ -385,8 +386,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerFaultyBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     public void consumeId_shouldBeBatchRetryable_afterTransactionRollback(int batchSize) {
@@ -401,7 +402,7 @@ public class KafkaConsumerIntegrationVerifier {
         awaitStableBusinessCount(0);
 
         assertThat(selectBusinessVerifyIds()).isEmpty();
-        assertThat(selectConsumedEventIds()).isEmpty();
+        assertThat(selectInboxRows()).isEmpty();
 
         faultyService.setShouldFail(false);
         sendBatchToIdFailingTopic(eventIds, verifyIds);
@@ -410,8 +411,8 @@ public class KafkaConsumerIntegrationVerifier {
 
         assertThat(selectBusinessVerifyIds())
                 .containsExactlyInAnyOrder(verifyIds.toArray(new UUID[0]));
-        assertThat(selectConsumedEventIds())
-                .containsExactlyInAnyOrder(eventIds.toArray(new UUID[0]));
+        assertThat(selectInboxRows())
+                .containsExactlyInAnyOrderElementsOf(InboxRow.of(KafkaConsumerFaultyBusinessService.CONSUMER_GROUP, eventIds));
     }
 
     private void sendSingle(UUID eventId, UUID verifyId) {
@@ -487,11 +488,8 @@ public class KafkaConsumerIntegrationVerifier {
         );
     }
 
-    private List<UUID> selectConsumedEventIds() {
-        return jdbcTemplate.query(
-                "SELECT id FROM inbox_events",
-                (rs, n) -> idExtractor.extract("id", rs)
-        );
+    private List<InboxRow> selectInboxRows() {
+        return InboxRow.selectAll(jdbcTemplate, idExtractor);
     }
 
     private static List<UUID> generateIds(int count) {

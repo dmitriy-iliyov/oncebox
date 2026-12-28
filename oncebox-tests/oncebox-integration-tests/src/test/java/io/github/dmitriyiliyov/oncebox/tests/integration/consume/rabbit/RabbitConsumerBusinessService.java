@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 public class RabbitConsumerBusinessService {
 
+    public static final String SCOPE = "test-outbox-consumer";
     public static final String SINGLE_QUEUE = "test.outbox.single";
     public static final String BATCH_QUEUE  = "test.outbox.batch";
     public static final String SINGLE_ID_QUEUE = "test.outbox.single.id";
@@ -47,6 +48,7 @@ public class RabbitConsumerBusinessService {
     @Transactional
     public void listenSingleMessage(Message<BusinessEvent> message) {
         idempotentConsumer.consume(
+                SCOPE,
                 message,
                 OnceboxHeadersUtils::extractId,
                 msg -> repository.save(msg.getPayload())
@@ -56,6 +58,7 @@ public class RabbitConsumerBusinessService {
     @Transactional
     public void listenBatchMessages(List<Message<BusinessEvent>> messages) {
         idempotentConsumer.consume(
+                SCOPE,
                 messages,
                 OnceboxHeadersUtils::extractId,
                 deduped -> repository.saveAll(
@@ -68,6 +71,7 @@ public class RabbitConsumerBusinessService {
     public void listenSingleId(Message<BusinessEvent> message) {
         UUID eventId = OnceboxHeadersUtils.extractId(message);
         idempotentConsumer.consume(
+                SCOPE,
                 eventId,
                 () -> repository.save(message.getPayload())
         );
@@ -80,6 +84,7 @@ public class RabbitConsumerBusinessService {
                 .collect(Collectors.toSet());
 
         idempotentConsumer.consume(
+                SCOPE,
                 allIds,
                 newIds -> {
                     List<BusinessEvent> eventsToSave = messages.stream()

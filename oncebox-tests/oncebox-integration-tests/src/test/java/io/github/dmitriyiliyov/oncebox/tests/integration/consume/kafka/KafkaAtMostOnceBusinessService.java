@@ -57,6 +57,7 @@ public class KafkaAtMostOnceBusinessService {
     @KafkaListener(topics = "#{__listener.name('" + SINGLE_TOPIC + "')}", groupId = CONSUMER_GROUP, containerFactory = "testSingleKafkaListenerContainerFactory")
     public void listenSingleMessage(Message<BusinessEvent> message) {
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 message,
                 OnceboxHeadersUtils::extractId,
                 msg -> {
@@ -70,6 +71,7 @@ public class KafkaAtMostOnceBusinessService {
     @KafkaListener(topics = "#{__listener.name('" + BATCH_TOPIC + "')}", groupId = CONSUMER_GROUP, containerFactory = "testBatchKafkaListenerContainerFactory")
     public void listenBatchMessages(List<Message<BusinessEvent>> messages) {
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 messages,
                 OnceboxHeadersUtils::extractId,
                 deduped -> {
@@ -84,6 +86,7 @@ public class KafkaAtMostOnceBusinessService {
     public void listenSingleId(Message<BusinessEvent> message) {
         UUID eventId = OnceboxHeadersUtils.extractId(message);
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 eventId,
                 () -> {
                     runs.record(Set.of(eventId));
@@ -100,6 +103,7 @@ public class KafkaAtMostOnceBusinessService {
                 .collect(Collectors.toSet());
 
         idempotentConsumer.consume(
+                CONSUMER_GROUP,
                 allIds,
                 newIds -> {
                     runs.record(newIds);
