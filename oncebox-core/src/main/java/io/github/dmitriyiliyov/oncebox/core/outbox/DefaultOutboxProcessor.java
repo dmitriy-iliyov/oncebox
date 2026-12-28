@@ -1,5 +1,6 @@
 package io.github.dmitriyiliyov.oncebox.core.outbox;
 
+import io.github.dmitriyiliyov.oncebox.core.utils.ListUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,12 +34,8 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
         UUID lockToken = UUID.randomUUID();
         List<OutboxEvent> events = manager.loadBatch(properties.getEventType(), properties.getBatchSize(), lockToken);
 
-        if (events == null) {
-            log.debug("Outbox events batch is unexpectedly null, eventType={}", properties.getEventType());
-            return 0;
-        }
-        if (events.isEmpty()) {
-            log.debug("Outbox events batch is empty, eventType={}", properties.getEventType());
+        if (ListUtils.isEmpty(events)) {
+            log.debug("Outbox events batch is null or empty, eventType={}", properties.getEventType());
             return 0;
         }
 
