@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -38,6 +39,15 @@ class AggregateKeyUtilsUnitTests {
         assertThatThrownBy(() -> AggregateKeyUtils.validate(new Object()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("aggregateKey of type Object is not supported, expected one of [Integer, Long, UUID, String]");
+    }
+
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"", " ", "\t\n"})
+    @DisplayName("UT validate() when the key is an empty or blank string should throw IllegalArgumentException")
+    void validate_whenKeyIsEmptyOrBlank_shouldThrowIllegalArgumentException(String key) {
+        assertThatThrownBy(() -> AggregateKeyUtils.validate(key))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("aggregateKey cannot be empty or blank");
     }
 
     static Stream<Object> supportedKeys() {

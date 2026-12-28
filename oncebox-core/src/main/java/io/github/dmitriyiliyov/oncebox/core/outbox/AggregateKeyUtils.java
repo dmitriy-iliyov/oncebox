@@ -24,5 +24,8 @@ public final class AggregateKeyUtils {
                     AggregateKeyUtils.SUPPORTS_TYPES.stream().map(Class::getSimpleName).toList()
             ));
         }
+        if (aggregateKey instanceof String key && key.isBlank()) {
+            throw new IllegalArgumentException("aggregateKey cannot be empty or blank");
+        }
     }
 }

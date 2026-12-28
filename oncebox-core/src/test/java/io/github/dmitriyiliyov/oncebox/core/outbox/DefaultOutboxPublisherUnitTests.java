@@ -731,6 +731,49 @@ class DefaultOutboxPublisherUnitTests {
         verifyNoInteractions(serializer, manager);
     }
 
+    @Test
+    @DisplayName("UT publishOrdered(key) when the key is empty should throw IAE and save nothing")
+    void publishOrderedWithKey_whenKeyIsEmpty_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, "", new PlainEvent("a")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("aggregateKey cannot be empty or blank");
+        verifyNoInteractions(serializer, manager);
+    }
+
+    @Test
+    @DisplayName("UT publishOrdered(key, List) when the key is empty should throw IAE and save nothing")
+    void publishOrderedWithKeyList_whenKeyIsEmpty_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, "", List.of(new PlainEvent("a"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("aggregateKey cannot be empty or blank");
+        verifyNoInteractions(serializer, manager);
+    }
+
+    @Test
+    @DisplayName("UT publishOrdered() when the event carries an empty key should throw IAE and save nothing")
+    void publishOrdered_whenEventKeyIsEmpty_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // when / then
+        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, new KeyedEvent("")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("aggregateKey cannot be empty or blank");
+        verifyNoInteractions(serializer, manager);
+    }
+
+    @Test
+    @DisplayName("UT publishOrdered(List) when an element carries an empty key should throw IAE and save nothing")
+    void publishOrderedList_whenElementKeyIsEmpty_shouldThrowIllegalArgumentExceptionAndSaveNothing() {
+        // given
+        List<KeyedEvent> events = List.of(new KeyedEvent("order-1"), new KeyedEvent(""));
+
+        // when / then
+        assertThatThrownBy(() -> tested.publishOrdered(EVENT_TYPE, events))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("aggregateKey cannot be empty or blank");
+        verifyNoInteractions(manager);
+    }
+
     static Stream<Object> supportedKeys() {
         return Stream.of(7, 7L, UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), "order-1");
     }

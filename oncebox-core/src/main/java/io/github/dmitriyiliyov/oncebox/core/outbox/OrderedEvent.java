@@ -10,7 +10,7 @@ package io.github.dmitriyiliyov.oncebox.core.outbox;
 public interface OrderedEvent {
 
     /**
-     * @return the aggregate key of the event, one of {@link AggregateKeyUtils#SUPPORTS_TYPES}.
+     * @return the aggregate key of the event, one of {@link AggregateKeyUtils#SUPPORTS_TYPES}, not an empty or blank string.
      */
     Object getAggregateKey();
 }

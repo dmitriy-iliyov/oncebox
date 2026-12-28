@@ -9,8 +9,8 @@ import java.util.List;
  * <p>
  * An event of an event type configured with {@code ordered} is published through one of the
  * {@code publishOrdered} methods, under an aggregate key: the key is stored with the event as its string form and
- * handed to the {@link OutboxSender} together with it. A key is one of {@link AggregateKeyUtils#SUPPORTS_TYPES};
- * the length of its string form is limited by the {@code aggregate_key} column, 255 characters in the shipped schema.
+ * handed to the {@link OutboxSender} together with it. A key is one of {@link AggregateKeyUtils#SUPPORTS_TYPES}
+ * and cannot be an empty or blank string; the length of its string form is limited by the {@code aggregate_key} column, 255 characters in the shipped schema.
  * <p>
  * Every method requires an active transaction of the caller: the events are committed or rolled back together
  * with the change that produced them.
@@ -26,7 +26,7 @@ public interface OutboxPublisher {
      * @throws NullPointerException     if {@code eventType}, {@code event} or its key is {@code null}.
      * @throws IllegalArgumentException if {@code event} is not an {@link OrderedEvent}, if {@code eventType} is
      *                                  blank, not configured or not ordered, or if the key is of an unsupported
-     *                                  type.
+     *                                  type, empty or blank.
      */
     <T extends OrderedEvent> void publishOrdered(String eventType, T event);
 
@@ -34,7 +34,7 @@ public interface OutboxPublisher {
      * Publishes a list of {@link OrderedEvent}s, each under the key it carries. An empty list saves nothing, but
      * {@code eventType} is still checked.
      * <p>
-     * An element whose key is of an unsupported type fails the whole call, and none of the list is
+     * An element whose key is of an unsupported type, empty or blank fails the whole call, and none of the list is
      * saved.
      *
      * @param eventType the type of the events, configured with {@code ordered}.
@@ -43,7 +43,7 @@ public interface OutboxPublisher {
      * @throws NullPointerException     if {@code eventType}, {@code events}, an element or its key is {@code null}.
      * @throws IllegalArgumentException if the list is not one of {@link OrderedEvent}s, if {@code eventType} is
      *                                  blank, not configured or not ordered, or if a key is of an unsupported
-     *                                  type.
+     *                                  type, empty or blank.
      */
     <T extends OrderedEvent> void publishOrdered(String eventType, List<T> events);
 
@@ -56,7 +56,7 @@ public interface OutboxPublisher {
      * @param <T>          the type of the event payload.
      * @throws NullPointerException     if {@code eventType}, {@code aggregateKey} or {@code event} is {@code null}.
      * @throws IllegalArgumentException if {@code eventType} is blank, not configured or not ordered, or if the
-     *                                  key is of an unsupported type.
+     *                                  key is of an unsupported type, empty or blank.
      */
     <T> void publishOrdered(String eventType, Object aggregateKey, T event);
 
@@ -74,7 +74,7 @@ public interface OutboxPublisher {
      * @throws NullPointerException     if {@code eventType}, {@code aggregateKey}, {@code events} or an element
      *                                  is {@code null}.
      * @throws IllegalArgumentException if {@code eventType} is blank, not configured or not ordered, or if the
-     *                                  key is of an unsupported type.
+     *                                  key is of an unsupported type, empty or blank.
      */
     <T> void publishOrdered(String eventType, Object aggregateKey, List<T> events);
 
