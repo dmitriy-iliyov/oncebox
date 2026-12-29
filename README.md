@@ -21,6 +21,8 @@
 This library provides an implementation of the [Transactional Outbox Pattern](https://microservices.io/patterns/data/transactional-outbox.html) based on polling events from a relational database and publishing them to a message broker.
 On the receiving side, an inbox implements the [Idempotent Consumer Pattern](https://microservices.io/patterns/communication-style/idempotent-consumer.html): it records the ids of consumed events, so a redelivered event is skipped.
 
+When consuming messages from other producers, `OnceboxHeadersUtils` reads `oncebox_event_type` and `oncebox_event_payload_type` as strings or UTF-8 byte arrays.
+
 The library offers flexible configuration for processing different event types.
 Each event type is handled independently, and events are processed in parallel using a configurable thread pool, allowing predictable throughput and controlled resource usage.
 
