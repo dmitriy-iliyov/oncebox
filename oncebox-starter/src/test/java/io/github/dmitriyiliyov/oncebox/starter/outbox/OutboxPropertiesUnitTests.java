@@ -265,10 +265,11 @@ public class OutboxPropertiesUnitTests {
 
         assertFalse(properties.getDefaults().getBackoff().isEnabled());
         assertFalse(properties.getEvents().get("account-delete").getBackoff().isEnabled());
-        assertEquals(Duration.ofSeconds(0), properties.getEvents().get("account-delete").getBackoff().getDelay());
-        assertEquals(1.0, properties.getEvents().get("account-delete").getBackoff().getMultiplier());
+        assertFalse(properties.getEvents().get("account-delete").isBackoffEnabled());
 
         assertTrue(properties.getEvents().get("user-registered").getBackoff().isEnabled());
+        assertEquals(Duration.ofSeconds(10), properties.getEvents().get("user-registered").getBackoff().getDelay());
+        assertEquals(3.0, properties.getEvents().get("user-registered").getBackoff().getMultiplier());
         assertTrue(properties.isCleanUpEnabled());
     }
 
@@ -406,8 +407,7 @@ public class OutboxPropertiesUnitTests {
 
         OutboxProperties.EventProperties resultEvent = properties.getEvents().get("test-event");
         assertFalse(resultEvent.getBackoff().isEnabled());
-        assertEquals(Duration.ofSeconds(0), resultEvent.getBackoff().getDelay());
-        assertEquals(1.0, resultEvent.getBackoff().getMultiplier());
+        assertFalse(resultEvent.isBackoffEnabled());
     }
 
     @Test
@@ -489,8 +489,8 @@ public class OutboxPropertiesUnitTests {
     }
 
     @Test
-    @DisplayName("UT OutboxProperties.applyDefaults() should use default backoff multiplier when event multiplier is zero")
-    public void applyDefaults_whenEventBackoffMultiplierZero_thenUseDefaultMultiplier() {
+    @DisplayName("UT applyDefaults() when event backoff multiplier is 0 should throw naming the property")
+    public void applyDefaults_whenEventBackoffMultiplierIsZero_shouldThrow() {
         OutboxProperties properties = new OutboxProperties();
 
         OutboxProperties.SenderProperties sender = new OutboxProperties.SenderProperties();
@@ -517,17 +517,14 @@ public class OutboxPropertiesUnitTests {
         events.put("test-event", event);
         properties.setEvents(events);
 
-        properties.applyDefaults();
-
-        OutboxProperties.EventProperties resultEvent = properties.getEvents().get("test-event");
-        assertTrue(resultEvent.getBackoff().isEnabled());
-        assertEquals(Duration.ofSeconds(20), resultEvent.getBackoff().getDelay());
-        assertEquals(3.9, resultEvent.getBackoff().getMultiplier());
+        assertThatThrownBy(properties::applyDefaults)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("'events.test-event.backoff.multiplier' cannot be less than 1 or NaN");
     }
 
     @Test
-    @DisplayName("UT OutboxProperties.applyDefaults() should use default backoff multiplier when event multiplier is negative")
-    public void applyDefaults_whenEventBackoffMultiplierNegative_thenUseDefaultMultiplier() {
+    @DisplayName("UT applyDefaults() when event backoff multiplier is negative should throw naming the property")
+    public void applyDefaults_whenEventBackoffMultiplierIsNegative_shouldThrow() {
         OutboxProperties properties = new OutboxProperties();
 
         OutboxProperties.SenderProperties sender = new OutboxProperties.SenderProperties();
@@ -554,12 +551,9 @@ public class OutboxPropertiesUnitTests {
         events.put("test-event", event);
         properties.setEvents(events);
 
-        properties.applyDefaults();
-
-        OutboxProperties.EventProperties resultEvent = properties.getEvents().get("test-event");
-        assertTrue(resultEvent.getBackoff().isEnabled());
-        assertEquals(Duration.ofSeconds(20), resultEvent.getBackoff().getDelay());
-        assertEquals(3.9, resultEvent.getBackoff().getMultiplier());
+        assertThatThrownBy(properties::applyDefaults)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("'events.test-event.backoff.multiplier' cannot be less than 1 or NaN");
     }
 
     @Test
@@ -736,7 +730,7 @@ public class OutboxPropertiesUnitTests {
         OutboxProperties.BackoffProperties eventBackoff = new OutboxProperties.BackoffProperties();
         eventBackoff.setEnabled(true);
         eventBackoff.setDelay(Duration.ofSeconds(25));
-        eventBackoff.setMultiplier(0.0);
+        eventBackoff.setMultiplier(null);
         event.setBackoff(eventBackoff);
         events.put("test-event", event);
         properties.setEvents(events);

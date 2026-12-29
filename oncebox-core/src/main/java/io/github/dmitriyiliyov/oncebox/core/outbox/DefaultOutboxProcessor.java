@@ -64,8 +64,11 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
                     result.failedIds(),
                     properties.getMaxRetries(),
                     retryCount -> {
-                        long retryDelayMs = (long) (Math.pow(properties.backoffMultiplier(), retryCount) * properties.backoffDelay());
-                        return Duration.ofMillis(retryDelayMs);
+                        if (properties.isBackoffEnabled()) {
+                            long retryDelayMs = (long) (Math.pow(properties.backoffMultiplier(), retryCount) * properties.backoffDelay());
+                            return Duration.ofMillis(Math.min(retryDelayMs, properties.backoffMaxDelay()));
+                        }
+                        return Duration.ZERO;
                     },
                     lockToken
             );
@@ -80,7 +83,6 @@ public class DefaultOutboxProcessor implements OutboxProcessor {
                 properties.getEventType(), events.size(),
                 finalizationResult.processed(), finalizationResult.failed(), lockToken
         );
-
         return events.size();
     }
 

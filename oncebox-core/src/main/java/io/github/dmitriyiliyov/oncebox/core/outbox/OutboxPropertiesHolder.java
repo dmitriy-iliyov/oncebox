@@ -83,6 +83,12 @@ public interface OutboxPropertiesHolder {
         Integer getMaxRetries();
 
         /**
+         * Whether a failed send is retried after a growing delay rather than on the next run. The multiplier, the delay
+         * and the max delay of the backoff have a meaning only when it is.
+         */
+        boolean isBackoffEnabled();
+
+        /**
          * The multiplier for exponential backoff retry strategy.
          */
         Double backoffMultiplier();
@@ -91,6 +97,11 @@ public interface OutboxPropertiesHolder {
          * The base delay for exponential backoff retry strategy, in milliseconds.
          */
         Long backoffDelay();
+
+        /**
+         * The upper bound of the delay before a retry, in milliseconds. The exponential backoff stops growing here.
+         */
+        Long backoffMaxDelay();
 
         /**
          * Whether events of this type are published under an aggregate key and sent with it; {@code false} unless

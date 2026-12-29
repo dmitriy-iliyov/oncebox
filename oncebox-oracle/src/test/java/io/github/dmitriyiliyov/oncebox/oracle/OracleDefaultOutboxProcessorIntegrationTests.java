@@ -98,4 +98,16 @@ public class OracleDefaultOutboxProcessorIntegrationTests extends BaseOracleInte
     void process_maxRetriesExceeded_statusChangedToFailed() {
         verifier.process_maxRetriesExceeded_statusChangedToFailed();
     }
+
+    @Test
+    @DisplayName("IT process() when the retry delay passes the date range of MySQL should cap the next retry at the max delay")
+    void process_whenRetryDelayPassesDateRangeOfMySql_shouldCapNextRetryAtMaxDelay() {
+        verifier.process_whenRetryDelayPassesDateRangeOfMySql_shouldCapNextRetryAtMaxDelay();
+    }
+
+    @Test
+    @DisplayName("IT process() when the retry delay saturates should cap the next retry at the max delay")
+    void process_whenRetryDelaySaturates_shouldCapNextRetryAtMaxDelay() {
+        verifier.process_whenRetryDelaySaturates_shouldCapNextRetryAtMaxDelay();
+    }
 }
