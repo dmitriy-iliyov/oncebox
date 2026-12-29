@@ -6,6 +6,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 
@@ -282,25 +284,6 @@ class OutboxPropertiesDefaultsUnitTests {
             }
 
             @Test
-            @DisplayName("UT applyDefaults() should reset backoff when explicitly disabled on the event")
-            void applyDefaults_whenBackoffDisabled_shouldReset() {
-                OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
-                event.setEventType("e");
-                event.setTopic("t");
-
-                OutboxProperties.BackoffProperties disabledBackoff = new OutboxProperties.BackoffProperties();
-                disabledBackoff.setEnabled(false);
-                disabledBackoff.setDelay(Duration.ofSeconds(100));
-                event.setBackoff(disabledBackoff);
-
-                event.applyDefaults(configuredDefaults);
-
-                assertThat(event.getBackoff().isEnabled()).isFalse();
-                assertThat(event.getBackoff().getDelay()).isEqualTo(Duration.ofSeconds(0));
-                assertThat(event.getBackoff().getMultiplier()).isEqualTo(1.0);
-            }
-
-            @Test
             @DisplayName("UT applyDefaults() should merge missing delay and multiplier from defaults")
             void applyDefaults_whenBackoffFieldsNull_shouldMergeFromDefaults() {
                 OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
@@ -320,22 +303,64 @@ class OutboxPropertiesDefaultsUnitTests {
             }
 
             @Test
-            @DisplayName("UT applyDefaults() should fallback to default multiplier if event multiplier is < 1")
-            void applyDefaults_whenBackoffMultiplierInvalid_shouldFallbackToDefault() {
-                OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
-                event.setEventType("e");
-                event.setTopic("t");
+            @DisplayName("UT applyDefaults() when event backoff multiplier is below 1 should throw naming the property")
+            void applyDefaults_whenBackoffMultiplierIsBelowOne_shouldThrow() {
+                // given
+                OutboxProperties.EventProperties event = eventWithBackoff(
+                        new OutboxProperties.BackoffProperties(true, Duration.ofSeconds(15), 0.5, null));
 
-                OutboxProperties.BackoffProperties invalidMultiplierBackoff = new OutboxProperties.BackoffProperties();
-                invalidMultiplierBackoff.setEnabled(true);
-                invalidMultiplierBackoff.setMultiplier(0.5);
-                invalidMultiplierBackoff.setDelay(Duration.ofSeconds(15));
-                event.setBackoff(invalidMultiplierBackoff);
+                // when / then
+                assertThatThrownBy(() -> event.applyDefaults(configuredDefaults))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessage("'events.e.backoff.multiplier' cannot be less than 1 or NaN");
+            }
 
-                event.applyDefaults(configuredDefaults);
+            @ParameterizedTest(name = "enabled={0}")
+            @ValueSource(booleans = {true, false})
+            @DisplayName("UT isBackoffEnabled() when event sets its own backoff should follow it, not the defaults")
+            void isBackoffEnabled_whenEventSetsBackoff_shouldFollowEvent(boolean enabled) {
+                // given
+                OutboxProperties.EventProperties event = eventWithBackoff(
+                        new OutboxProperties.BackoffProperties(enabled, null, null, null));
 
-                assertThat(event.getBackoff().getDelay()).isEqualTo(Duration.ofSeconds(15));
-                assertThat(event.getBackoff().getMultiplier()).isEqualTo(2.5);
+                // when
+                event.applyDefaults(defaultsWithBackoff(
+                        new OutboxProperties.BackoffProperties(!enabled, null, null, null)));
+
+                // then
+                assertThat(event.isBackoffEnabled()).isEqualTo(enabled);
+            }
+
+            @Test
+            @DisplayName("UT applyDefaults() when backoff is disabled in defaults and not set on the event should stay disabled")
+            void applyDefaults_whenDefaultsBackoffIsDisabledAndEventBackoffIsNull_shouldStayDisabled() {
+                // given
+                OutboxProperties.EventProperties event = eventWithBackoff(null);
+
+                // when
+                event.applyDefaults(defaultsWithBackoff(
+                        new OutboxProperties.BackoffProperties(false, Duration.ofSeconds(5), 2.0, null)));
+
+                // then
+                assertThat(event.isBackoffEnabled()).isFalse();
+            }
+
+            @Test
+            @DisplayName("UT applyDefaults() when event enables backoff disabled in defaults should take library delay and configured max delay")
+            void applyDefaults_whenEventEnablesBackoffDisabledInDefaults_shouldTakeLibraryDelayAndConfiguredMaxDelay() {
+                // given
+                OutboxProperties.EventProperties event = eventWithBackoff(
+                        new OutboxProperties.BackoffProperties(true, null, null, null));
+
+                // when
+                event.applyDefaults(defaultsWithBackoff(
+                        new OutboxProperties.BackoffProperties(false, null, null, Duration.ofDays(1))));
+
+                // then
+                assertThat(event.getBackoff().isEnabled()).isTrue();
+                assertThat(event.getBackoff().getDelay()).isEqualTo(Duration.ofSeconds(10));
+                assertThat(event.getBackoff().getMultiplier()).isEqualTo(3.0);
+                assertThat(event.getBackoff().getMaxDelay()).isEqualTo(Duration.ofDays(1));
             }
 
             @Test
@@ -355,6 +380,22 @@ class OutboxPropertiesDefaultsUnitTests {
 
                 assertThat(event.getBackoff().getDelay()).isEqualTo(Duration.ofSeconds(8));
                 assertThat(event.getBackoff().getMultiplier()).isEqualTo(4.0);
+            }
+
+            private OutboxProperties.EventProperties eventWithBackoff(OutboxProperties.BackoffProperties backoff) {
+                OutboxProperties.EventProperties event = new OutboxProperties.EventProperties();
+                event.setEventType("e");
+                event.setTopic("t");
+                event.setBackoff(backoff);
+                return event;
+            }
+
+            private OutboxProperties.EventProperties.Defaults defaultsWithBackoff(
+                    OutboxProperties.BackoffProperties backoff) {
+                OutboxProperties.EventProperties.Defaults defaults = new OutboxProperties.EventProperties.Defaults();
+                defaults.setBackoff(backoff);
+                defaults.applyDefaults();
+                return defaults;
             }
         }
 

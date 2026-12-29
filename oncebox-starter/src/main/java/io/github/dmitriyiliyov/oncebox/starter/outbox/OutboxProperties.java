@@ -298,6 +298,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
     public static final class BackoffProperties {
 
         private static final Duration MAX_DELAY_CEILING = Duration.ofDays(365);
+        private static final Duration MIN_DELAY = Duration.ofMillis(1);
 
         private Boolean enabled;
         private Duration delay;
@@ -306,8 +307,6 @@ public class OutboxProperties implements OutboxPropertiesHolder {
 
         public BackoffProperties() {
             this.enabled = true;
-            this.delay = Duration.ZERO;
-            this.multiplier = Double.NaN;
         }
 
         public BackoffProperties(Boolean enabled, Duration delay, Double multiplier, Duration maxDelay) {
@@ -318,23 +317,29 @@ public class OutboxProperties implements OutboxPropertiesHolder {
         }
 
         public void applyDefaults(Defaults defaults, String section) {
-            // resolved for a disabled backoff too: an event type that enables its own inherits the max delay from here
+            if (enabled != null && !enabled) {
+                return;
+            }
+            enabled = true;
+            delay = delay == null ? defaults.delay() : delay;
+            if (delay.compareTo(MIN_DELAY) < 0) {
+                throw new IllegalArgumentException("'%s.delay' cannot be less than 1 ms".formatted(section));
+            }
+            multiplier = multiplier == null ? defaults.multiplier() : multiplier;
+            if (multiplier < 1 || Double.isNaN(multiplier)) {
+                throw new IllegalArgumentException("'%s.multiplier' cannot be less than 1 or NaN".formatted(section));
+            }
             maxDelay = maxDelay == null ? defaults.maxDelay() : maxDelay;
-            if (maxDelay.isNegative() || maxDelay.isZero()) {
-                throw new IllegalArgumentException("'%s.max-delay' cannot be negative or 0".formatted(section));
+            if (maxDelay.compareTo(MIN_DELAY) < 0) {
+                throw new IllegalArgumentException("'%s.max-delay' cannot be less than 1 ms".formatted(section));
             }
             if (maxDelay.compareTo(MAX_DELAY_CEILING) > 0) {
                 throw new IllegalArgumentException("'%s.max-delay' cannot be greater than %d days"
                         .formatted(section, MAX_DELAY_CEILING.toDays()));
             }
-            if (enabled == null || enabled) {
-                enabled = true;
-                delay = delay == null || delay.isZero() ? defaults.delay() : delay;
-                multiplier = multiplier == null || multiplier < 1 || Double.isNaN(multiplier) ? defaults.multiplier() : multiplier;
-            } else {
-                enabled = false;
-                delay = Duration.ofSeconds(0);
-                multiplier = 1.0;
+            if (delay.compareTo(maxDelay) > 0) {
+                throw new IllegalArgumentException("'%s.delay' (%s) cannot be greater than '%s.max-delay' (%s)"
+                        .formatted(section, delay, section, maxDelay));
             }
         }
 
@@ -427,14 +432,7 @@ public class OutboxProperties implements OutboxPropertiesHolder {
                 throw new IllegalArgumentException("'events.%s.max-retries' cannot be negative".formatted(eventType));
             }
             maxRetries = maxRetries == null ? defaults.getMaxRetries() : maxRetries;
-            if (backoff == null) {
-                backoff = defaults.getBackoff();
-            } else if (!backoff.isEnabled()) {
-                Duration maxDelay = backoff.getMaxDelay();
-                backoff = new BackoffProperties();
-                backoff.setEnabled(false);
-                backoff.setMaxDelay(maxDelay);
-            }
+            backoff = backoff == null ? defaults.getBackoff() : backoff;
             backoff.applyDefaults(defaults.getBackoffDefaults(), "events.%s.backoff".formatted(eventType));
         }
 
@@ -522,6 +520,11 @@ public class OutboxProperties implements OutboxPropertiesHolder {
         @Override
         public Double getMultiplier() {
             return polling.getMultiplier();
+        }
+
+        @Override
+        public boolean isBackoffEnabled() {
+            return backoff.isEnabled();
         }
 
         @Override
@@ -644,6 +647,15 @@ public class OutboxProperties implements OutboxPropertiesHolder {
             }
 
             public BackoffProperties.Defaults getBackoffDefaults() {
+                if (!backoff.isEnabled()) {
+                    // The delay and multiplier of a disabled backoff are not inherited, only its max delay is
+                    Duration maxDelay = backoff.getMaxDelay();
+                    return new BackoffProperties.Defaults(
+                            BACKOFF_DEFAULTS.delay(),
+                            BACKOFF_DEFAULTS.multiplier(),
+                            maxDelay == null ? BACKOFF_DEFAULTS.maxDelay() : maxDelay
+                    );
+                }
                 return BackoffProperties.Defaults.ofBackoffProperties(backoff);
             }
 

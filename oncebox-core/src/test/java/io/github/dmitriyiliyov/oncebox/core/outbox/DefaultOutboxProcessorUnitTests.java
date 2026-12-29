@@ -292,6 +292,25 @@ class DefaultOutboxProcessorUnitTests {
     }
 
     @Test
+    @DisplayName("UT process() when backoff is disabled should retry without a delay, whatever the other backoff values are")
+    void process_whenBackoffIsDisabled_shouldRetryWithoutDelay() {
+        // given
+        when(properties.isBackoffEnabled()).thenReturn(false);
+        lenient().when(properties.backoffMultiplier()).thenReturn(3.0);
+        lenient().when(properties.backoffDelay()).thenReturn(10_000L);
+        lenient().when(properties.backoffMaxDelay()).thenReturn(MAX_DELAY.toMillis());
+        Function<Integer, Duration> retryDelay = captureRetryDelay();
+
+        // when
+        Duration first = retryDelay.apply(1);
+        Duration tenth = retryDelay.apply(10);
+
+        // then
+        assertThat(first).isZero();
+        assertThat(tenth).isZero();
+    }
+
+    @Test
     @DisplayName("UT process() when multiplier is fractional should grow the retry delay by the exact multiplier")
     void process_whenMultiplierIsFractional_shouldGrowRetryDelayByExactMultiplier() {
         // given
@@ -383,15 +402,20 @@ class DefaultOutboxProcessorUnitTests {
         });
     }
 
-    @SuppressWarnings("unchecked")
     private Function<Integer, Duration> captureRetryDelay(double multiplier, long delay) {
+        when(properties.isBackoffEnabled()).thenReturn(true);
+        when(properties.backoffMultiplier()).thenReturn(multiplier);
+        when(properties.backoffDelay()).thenReturn(delay);
+        when(properties.backoffMaxDelay()).thenReturn(MAX_DELAY.toMillis());
+        return captureRetryDelay();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Function<Integer, Duration> captureRetryDelay() {
         OutboxEvent event = mock(OutboxEvent.class);
         when(event.getId()).thenReturn(UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
         when(manager.loadBatch(eq(eventType), eq(batchSize), any(UUID.class))).thenReturn(List.of(event));
         when(sender.sendEvents(topic, false, List.of(event))).thenThrow(new RuntimeException("broker down"));
-        when(properties.backoffMultiplier()).thenReturn(multiplier);
-        when(properties.backoffDelay()).thenReturn(delay);
-        when(properties.backoffMaxDelay()).thenReturn(MAX_DELAY.toMillis());
 
         tested.process(properties);
 

@@ -235,6 +235,7 @@ public class DefaultOutboxProcessorVerifier {
         when(props.getBatchSize()).thenReturn(batchSize);
         when(props.getTopic()).thenReturn("orders.topic");
         when(props.getMaxRetries()).thenReturn(maxRetries);
+        when(props.isBackoffEnabled()).thenReturn(true);
         when(props.backoffMultiplier()).thenReturn(backoffMultiplier);
         when(props.backoffDelay()).thenReturn(backoffDelay);
         when(props.backoffMaxDelay()).thenReturn(MAX_DELAY.toMillis());

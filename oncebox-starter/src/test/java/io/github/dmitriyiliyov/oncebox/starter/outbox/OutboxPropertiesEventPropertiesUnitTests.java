@@ -132,8 +132,8 @@ public class OutboxPropertiesEventPropertiesUnitTests {
     }
 
     @Test
-    @DisplayName("UT applyDefaults() should override disabled backoff properly")
-    public void applyDefaults_disabledBackoff_shouldResetToDisabledDefaults() {
+    @DisplayName("UT applyDefaults() when event backoff is disabled should stay disabled")
+    public void applyDefaults_whenEventBackoffIsDisabled_shouldStayDisabled() {
         // given
         OutboxProperties.BackoffProperties customBackoff = new OutboxProperties.BackoffProperties();
         customBackoff.setEnabled(false);
@@ -152,7 +152,7 @@ public class OutboxPropertiesEventPropertiesUnitTests {
 
         // then
         assertFalse(event.getBackoff().isEnabled());
-        assertEquals(Duration.ZERO, event.getBackoff().getDelay());
+        assertFalse(event.isBackoffEnabled());
     }
 
     @Test

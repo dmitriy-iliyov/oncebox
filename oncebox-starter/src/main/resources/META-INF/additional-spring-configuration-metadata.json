@@ -97,17 +97,17 @@
     },
     {
       "name": "oncebox.outbox.defaults.backoff.delay",
-      "description": "Delay before the first retry of a failed send.",
+      "description": "Base delay before a retry of a failed send, multiplied by 'multiplier' once for every failed send, the first one included. Must be at least 1 ms and not greater than 'max-delay'.",
       "defaultValue": "10s"
     },
     {
       "name": "oncebox.outbox.defaults.backoff.multiplier",
-      "description": "Factor the retry delay grows by after each failed send. Values below 1 fall back to the default.",
+      "description": "Factor the retry delay grows by after each failed send. Must be at least 1.",
       "defaultValue": 3.0
     },
     {
       "name": "oncebox.outbox.defaults.backoff.max-delay",
-      "description": "Longest delay before a retry of a failed send, the delay stops growing here. Must be greater than 0 and at most 365 days.",
+      "description": "Longest delay before a retry of a failed send, the delay stops growing here. Must be at least 1 ms and at most 365 days.",
       "defaultValue": "7d"
     },
     {

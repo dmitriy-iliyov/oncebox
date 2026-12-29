@@ -321,6 +321,20 @@ public class EventsDefaultsInheritanceIntegrationTests {
         }
     }
 
+    @Test
+    @DisplayName("IT Backoff delay and multiplier outside the bounds should fail the start naming the property")
+    void backoffDelayAndMultiplier_whenOutsideBounds_failsStart() {
+        for (String section : new String[]{"defaults", "events.my-event"}) {
+            for (String property : new String[]{"delay=0s", "delay=8d", "multiplier=0.5"}) {
+                getBaseContextRunner()
+                        .withPropertyValues("oncebox.outbox.%s.backoff.%s".formatted(section, property))
+                        .run(context -> assertThat(context).as("%s.%s", section, property)
+                                .getFailure()
+                                .hasMessageContaining("'%s.backoff.%s'".formatted(section, property.split("=")[0])));
+            }
+        }
+    }
+
     private static Long backoffMaxDelay(ApplicationContext context, String eventType) {
         return context.getBean(OnceboxProperties.class).getOutbox().getEvents().get(eventType).backoffMaxDelay();
     }
